@@ -1541,6 +1541,60 @@
               "quality": ""
             }
           ]
+        },
+        {
+          "number": 8,
+          "title": "الحلقة 8",
+          "links": [
+            {
+              "url": "https://github.com/malqammaz/anime-library/releases/download/episode-videos/episode-a79fd309dba5ba3ebd20dc0d086013c2860ba1a26e65de93db99f512e0fddbb5.mp4",
+              "label": "تحميل من GitHub",
+              "type": "github-video",
+              "quality": ""
+            },
+            {
+              "label": "mega FHD",
+              "type": "player",
+              "url": "https://mega.nz/embed/yTY1QYrR#Jj-Ljr4WtBNbtRJhivOPgC8GmmBl3oCuFeQ9Gv6aMC0",
+              "quality": "FHD"
+            },
+            {
+              "label": "vidara FHD",
+              "type": "player",
+              "url": "https://vidara.to/e/syx65veTitjxc",
+              "quality": "FHD"
+            },
+            {
+              "label": "dood FHD",
+              "type": "player",
+              "url": "https://dood.to/e/2redmrd5t2g9",
+              "quality": "FHD"
+            },
+            {
+              "label": "vik1ngfile FHD",
+              "type": "player",
+              "url": "https://vik1ngfile.site/f/kGLlAZWPGJ",
+              "quality": "FHD"
+            },
+            {
+              "label": "mega",
+              "type": "host-link",
+              "url": "https://mega.nz/file/yTY1QYrR#Jj-Ljr4WtBNbtRJhivOPgC8GmmBl3oCuFeQ9Gv6aMC0",
+              "quality": ""
+            },
+            {
+              "label": "vidara",
+              "type": "host-link",
+              "url": "https://vidara.to/syx65veTitjxc",
+              "quality": ""
+            },
+            {
+              "label": "dood",
+              "type": "host-link",
+              "url": "https://dood.to/d/2redmrd5t2g9",
+              "quality": ""
+            }
+          ]
         }
       ],
       "image": "https://yalanime.com/wp-content/uploads/2026/10/bx195571-fvj7u5GI7BRT.jpg"

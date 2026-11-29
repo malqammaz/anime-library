@@ -4,7 +4,6 @@ import { readFile } from 'node:fs/promises';
 
 const client = process.env.GITHUB_CLIENT_ID;
 const port = Number(process.env.PORT || 4317);
-const origin = 'http://127.0.0.1:' + port;
 const endpoint = 'https://api.github.com/repos/malqammaz/anime-library/contents/library.json';
 const sessions = new Map();
 const assets = new Map([['/', ['admin.html', 'text/html']], ['/admin.html', ['admin.html', 'text/html']], ['/admin.js', ['admin.js', 'text/javascript']], ['/library.json', ['library.json', 'application/json']]]);
@@ -32,7 +31,8 @@ setInterval(() => {
   for (const [id, s] of sessions) if (s.until < Date.now()) sessions.delete(id);
 }, 60000).unref();
 
-http.createServer(async (req, res) => {
+export const server = http.createServer(async (req, res) => {
+  const origin = 'http://127.0.0.1:' + server.address().port;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
@@ -98,4 +98,6 @@ http.createServer(async (req, res) => {
     res.statusCode = e.status || 502;
     json({ error: e.status ? e.message : 'تعذر الاتصال بـ GitHub. حاول مجددًا.' });
   }
-}).listen(port, '127.0.0.1', () => console.log('Anime library admin: ' + origin));
+}).listen(port, '127.0.0.1', () => {
+  console.log('Anime library admin: http://127.0.0.1:' + server.address().port);
+});

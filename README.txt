@@ -28,6 +28,9 @@
 التحقق: فحص JavaScript، وإضافة/إلغاء علامة المشاهدة في المتصفح وبقاؤها بعد إعادة تحميل الصفحة. لا يتداخل زر المشاهدة مع رابط فتح الأنمي.
 
 صفحة الإدارة المحلية (Node.js 22 أو أحدث)
+على ويندوز افتح start-admin.bat، أو نفّذ bash start-admin.sh من مجلد المشروع. يحتاج ملف التشغيل إلى Node.js الموجود مسبقاً، ويختار منفذاً محلياً متاحاً ويفتح المتصفح تلقائياً. يمكنك تثبيت المنفذ بتحديد متغير PORT قبل التشغيل. لإيقاف الخادم اضغط Ctrl+C.
+
+للتشغيل اليدوي أو استخدام تطبيق GitHub خاص بك:
 1. من GitHub → Settings → Developer settings → GitHub Apps أنشئ تطبيقاً. ضع رابط المستودع في Homepage URL، وفعّل Enable Device Flow، واضبط Repository permissions → Contents على Read and write. يمكن تعطيل Webhook. اختر Only on this account.
 2. من Install App ثبّت التطبيق على مستودع malqammaz/anime-library فقط. انسخ Client ID من إعدادات التطبيق.
 3. في PowerShell من مجلد المشروع:

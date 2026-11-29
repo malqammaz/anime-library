@@ -2076,6 +2076,66 @@
               "quality": ""
             }
           ]
+        },
+        {
+          "number": 9,
+          "title": "الحلقة 9",
+          "links": [
+            {
+              "url": "https://github.com/malqammaz/anime-library/releases/download/episode-videos/episode-3a7f3a310a778e67e2d8cad50d9c20c31c597eecc1673b5163e687ae0e38a3f9.mp4",
+              "label": "تحميل من GitHub",
+              "type": "github-video",
+              "quality": ""
+            },
+            {
+              "label": "mega FHD",
+              "type": "player",
+              "url": "https://mega.nz/embed/jOAjFCSI#C1ljXWlSfOlXUjZzHb6e4OtAUAbHaUDwjV5zS4WmWEQ",
+              "quality": "FHD"
+            },
+            {
+              "label": "vidara FHD",
+              "type": "player",
+              "url": "https://vidara.to/e/uGq4nAjb3qtPb",
+              "quality": "FHD"
+            },
+            {
+              "label": "dood FHD",
+              "type": "player",
+              "url": "https://dood.to/e/yp1p7khcbz1c",
+              "quality": "FHD"
+            },
+            {
+              "label": "vik1ngfile FHD",
+              "type": "player",
+              "url": "https://vik1ngfile.site/f/SMQYxZybfW",
+              "quality": "FHD"
+            },
+            {
+              "label": "mp4upload FHD",
+              "type": "player",
+              "url": "https://www.mp4upload.com/embed-8179oayr5fwc.html",
+              "quality": "FHD"
+            },
+            {
+              "label": "mega",
+              "type": "host-link",
+              "url": "https://mega.nz/file/jOAjFCSI#C1ljXWlSfOlXUjZzHb6e4OtAUAbHaUDwjV5zS4WmWEQ",
+              "quality": ""
+            },
+            {
+              "label": "vidara",
+              "type": "host-link",
+              "url": "https://vidara.to/uGq4nAjb3qtPb",
+              "quality": ""
+            },
+            {
+              "label": "dood",
+              "type": "host-link",
+              "url": "https://dood.to/d/yp1p7khcbz1c",
+              "quality": ""
+            }
+          ]
         }
       ],
       "image": "https://yalanime.com/wp-content/uploads/2026/10/bx191788-XC6F24LdX6a4.jpg"
@@ -4663,6 +4723,54 @@
               "label": "dood",
               "type": "host-link",
               "url": "https://dood.to/d/ae0mdtqcsglg",
+              "quality": ""
+            }
+          ]
+        },
+        {
+          "number": 10,
+          "title": "الحلقة 10",
+          "links": [
+            {
+              "url": "https://github.com/malqammaz/anime-library/releases/download/episode-videos/episode-d4be248764b74c0373d3c53695bf2d739fdedb47a2a33994567a6dffc1ab16dd.mp4",
+              "label": "تحميل من GitHub",
+              "type": "github-video",
+              "quality": ""
+            },
+            {
+              "label": "mega FHD",
+              "type": "player",
+              "url": "https://mega.nz/embed/SCwnHb7R#oCf3cpO0eK3Qqke4B27XpbZ40SCN8Is6KELTVGG2vtw",
+              "quality": "FHD"
+            },
+            {
+              "label": "dood FHD",
+              "type": "player",
+              "url": "https://dood.to/e/ozf4y1q1eigr",
+              "quality": "FHD"
+            },
+            {
+              "label": "vik1ngfile FHD",
+              "type": "player",
+              "url": "https://vik1ngfile.site/f/ClauBUVari",
+              "quality": "FHD"
+            },
+            {
+              "label": "mp4upload FHD",
+              "type": "player",
+              "url": "https://www.mp4upload.com/embed-vef9ls87s9is.html",
+              "quality": "FHD"
+            },
+            {
+              "label": "mega",
+              "type": "host-link",
+              "url": "https://mega.nz/file/SCwnHb7R#oCf3cpO0eK3Qqke4B27XpbZ40SCN8Is6KELTVGG2vtw",
+              "quality": ""
+            },
+            {
+              "label": "dood",
+              "type": "host-link",
+              "url": "https://dood.to/d/ozf4y1q1eigr",
               "quality": ""
             }
           ]

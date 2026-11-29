@@ -39,7 +39,7 @@ export async function deleteAnimeFromRepository({anime, token, fetchImpl = fetch
     const library = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g, '')), c => c.charCodeAt(0))));
     if (!Array.isArray(library.anime)) throw new Error('صيغة المكتبة غير صحيحة؛ لم يتم حذف أي شيء.');
     const matches = library.anime.map((show, index) => ({show, index})).filter(({show}) =>
-      show && (key ? pageKey(show.animeUrl) === key : titleKey(show.title) === titleKey(anime.title)));
+      show && (key ? pageKey(show.animeUrl) === key : titleKey(show.title || show.name) === titleKey(anime.title)));
     if (matches.length > 1) throw new Error('يوجد أكثر من سجل مطابق؛ راجع المكتبة قبل الحذف.');
     if (!matches.length) return {library, alreadyDeleted: true};
     library.anime.splice(matches[0].index, 1);

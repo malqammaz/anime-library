@@ -21,6 +21,23 @@ test('Deletes exactly the selected URL, preserving Unicode and unrelated data',a
   assert.equal(calls.length,2);
   assert.ok(!JSON.stringify(result).includes('TEST_TOKEN'));
 });
+test('Deletes a legacy name-only record using its displayed title', async () => {
+  const legacy = {name: anime.title, episodes: []};
+  let saved;
+  const result = await deleteAnimeFromRepository({
+    anime: {title: legacy.name},
+    token: 'TEST_TOKEN',
+    fetchImpl: async (_, options) => {
+      if (options.method === 'GET') return response({anime: [legacy, other]});
+      const {content} = JSON.parse(options.body);
+      saved = JSON.parse(Buffer.from(content, 'base64').toString('utf8'));
+      return {ok: true, json: async () => ({})};
+    },
+  });
+  assert.equal(result.alreadyDeleted, false);
+  assert.deepEqual(saved, {anime: [other]});
+});
+
 test('Conflict retries preserve simultaneous additions rather than deleting by old position',async()=>{
   let reads=0,writes=0;
   const result=await deleteAnimeFromRepository({anime,token:'TEST_TOKEN',fetchImpl:async(_,options)=>{

@@ -7,11 +7,11 @@ const port = Number(process.env.PORT || 4317);
 const origin = 'http://127.0.0.1:' + port;
 const endpoint = 'https://api.github.com/repos/malqammaz/anime-library/contents/library.json';
 const sessions = new Map();
-const assets = new Map([['/', ['admin.html', 'text/html']], ['/admin.html', ['admin.html', 'text/html']], ['/admin.js', ['admin.js', 'text/javascript']]]);
+const assets = new Map([['/', ['admin.html', 'text/html']], ['/admin.html', ['admin.html', 'text/html']], ['/admin.js', ['admin.js', 'text/javascript']], ['/library.json', ['library.json', 'application/json']]]);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 async function github(url, options) {
   const r = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(25000) });
-  if (!r.ok) fail(r.status, r.status === 409 ? 'تغيّرت المكتبة. انسخ تعديلاتك ثم أعد تحميل النسخة الحديثة.' : 'رفض GitHub الطلب (' + r.status + '). تحقق من صلاحية الحساب والتطبيق على المستودع.');
+  if (!r.ok) fail(r.status, r.status === 409 ? 'تغيّرت المكتبة على GitHub. أعد تحميل النسخة الحديثة ثم كرّر تعديلاتك.' : 'رفض GitHub الطلب (' + r.status + '). تحقق من صلاحية الحساب والتطبيق على المستودع.');
   return r;
 }
 async function oauth(path, form) {

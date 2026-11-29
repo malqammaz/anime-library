@@ -1,8 +1,89 @@
 const el = id => document.getElementById(id);
-const content = el('content');
-let sha, original;
-const dirty = () => original !== undefined && content.value !== original;
+let sha, original, library, pendingUrl;
+let editorBusy = false;
+const serialize = () => JSON.stringify(library, null, 2) + '\n';
+const dirty = () => original !== undefined && serialize() !== original;
 const message = text => { el('status').textContent = text; };
+const normalized = value => String(value ?? '').normalize('NFKC').trim().toLowerCase()
+  .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+
+function animeUrl(value) {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol) ||
+        !['yalanime.com', 'www.yalanime.com'].includes(url.hostname) ||
+        url.username || url.password || url.port || !/^\/anime\/[^/]+\/?$/.test(url.pathname)) return null;
+    return 'https://yalanime.com' + url.pathname.replace(/\/$/, '') + '/';
+  } catch {
+    return null;
+  }
+}
+
+function removeButton(label, prompt, remove) {
+  const button = document.createElement('button');
+  button.className = 'danger';
+  button.textContent = label;
+  button.disabled = editorBusy;
+  button.onclick = () => {
+    if (!confirm(prompt)) return;
+    remove();
+    updateDraft();
+  };
+  return button;
+}
+
+function render() {
+  const catalog = el('catalog');
+  const expanded = new Set(Array.from(catalog.querySelectorAll('details[open]'), item => item.show));
+  const query = normalized(el('search').value);
+  catalog.replaceChildren();
+
+  for (const show of library.anime) {
+    const title = show.title || show.animeUrl;
+    const episodes = Array.isArray(show.episodes) ? show.episodes : [];
+    const matchesShow = normalized(title + ' ' + (show.animeUrl || '')).includes(query);
+    const matches = matchesShow ? episodes : episodes.filter(episode =>
+      normalized((episode.title || '') + ' ' + episode.number).includes(query));
+    if (!matchesShow && !matches.length) continue;
+
+    const row = document.createElement('article');
+    row.className = 'anime-row';
+    const details = document.createElement('details');
+    details.show = show;
+    details.open = Boolean(query) || expanded.has(show);
+    const summary = document.createElement('summary');
+    summary.textContent = title + ' (' + episodes.length + ' حلقة)';
+    details.append(summary);
+    if (!episodes.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'لا توجد حلقات بعد.';
+      details.append(empty);
+    }
+    for (const episode of matches) {
+      const episodeRow = document.createElement('div');
+      episodeRow.className = 'episode-row';
+      const name = document.createElement('span');
+      name.textContent = episode.title || 'الحلقة ' + episode.number;
+      episodeRow.append(name);
+      if (sha) episodeRow.append(removeButton('حذف الحلقة', 'حذف ' + name.textContent + ' من ' + title + '؟', () => {
+        show.episodes = episodes.filter(item => item !== episode);
+      }));
+      details.append(episodeRow);
+    }
+    row.append(details);
+    if (sha) row.append(removeButton('حذف الأنمي', 'حذف ' + title + ' وكل حلقاته؟', () => {
+      library.anime = library.anime.filter(item => item !== show);
+    }));
+    catalog.append(row);
+  }
+  if (!catalog.childElementCount) catalog.textContent = query ? 'لا توجد نتائج للبحث.' : 'المكتبة فارغة.';
+}
+
+function updateDraft() {
+  render();
+  el('save').disabled = !dirty();
+  message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة على GitHub.' : 'لا توجد تعديلات للحفظ.');
+}
 async function api(path, body) {
   const response = await fetch('/api/' + path, body === undefined ? {} : {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
@@ -14,24 +95,39 @@ async function api(path, body) {
 }
 async function load() {
   const file = await api('library');
-  content.value = file.content;
-  original = content.value;
+  library = JSON.parse(file.content);
+  original = serialize();
   sha = file.sha;
+  render();
   el('save').disabled = true;
   el('editor').hidden = false;
   el('auth').hidden = true;
+  el('logout').hidden = false;
+  el('reload').hidden = false;
   message('تم تحميل أحدث نسخة من main.');
+  if (pendingUrl) {
+    const url = pendingUrl;
+    pendingUrl = undefined;
+    addToDraft(url);
+  }
 }
 function action(id, run) {
   el(id).onclick = async () => {
-    const buttons = document.querySelectorAll('button');
-    buttons.forEach(b => b.disabled = true);
-    content.readOnly = true;
+    const buttons = Array.from(document.querySelectorAll('button:not(:disabled)'));
+    const lockEditor = id !== 'login';
+    editorBusy = lockEditor;
+    const locked = lockEditor ? buttons : [el('login')];
+    locked.forEach(button => { button.disabled = true; });
+    el('anime-url').readOnly = lockEditor;
+    el('add-form').inert = lockEditor;
     try { await run(); } catch (e) { message(e.message); }
     finally {
-      buttons.forEach(b => b.disabled = false);
-      content.readOnly = false;
+      editorBusy = false;
+      locked.forEach(button => { button.disabled = false; });
+      el('anime-url').readOnly = false;
+      el('add-form').inert = false;
       el('save').disabled = !dirty();
+      if (library) render();
     }
   };
 }
@@ -52,11 +148,11 @@ action('login', async () => {
   } finally { el('device').hidden = true; }
 });
 action('save', async () => {
-  try { JSON.parse(content.value); } catch (e) { throw new Error('خطأ في JSON: ' + e.message); }
   if (!confirm('حفظ التعديلات في library.json على فرع main؟')) return;
-  const result = await api('library', {sha, content: content.value});
+  const content = serialize();
+  const result = await api('library', {sha, content});
   sha = result.sha;
-  original = content.value;
+  original = content;
   message('تم حفظ التعديلات على GitHub.');
 });
 action('reload', async () => {
@@ -68,8 +164,40 @@ action('logout', async () => {
   original = undefined;
   location.reload();
 });
-content.oninput = () => { el('save').disabled = !dirty(); };
+el('search').oninput = render;
+function addToDraft(url) {
+  if (library.anime.some(show => animeUrl(show.animeUrl) === url)) return message('هذا الأنمي موجود في المكتبة.');
+  library.anime.push({animeUrl: url});
+  el('anime-url').value = '';
+  el('search').value = '';
+  updateDraft();
+}
+el('add-form').onsubmit = event => {
+  event.preventDefault();
+  const url = animeUrl(el('anime-url').value.trim());
+  if (!url) return message('أدخل رابط صفحة أنمي من Yalanime، ويجب أن يبدأ بـ https://.');
+  if (!sha) {
+    pendingUrl = url;
+    return message('تم تجهيز الرابط. سجّل الدخول لإضافته إلى مسودة المكتبة.');
+  }
+  addToDraft(url);
+};
 window.addEventListener('beforeunload', event => {
   if (dirty()) { event.preventDefault(); event.returnValue = ''; }
 });
-load().catch(e => { if (e.status !== 401) message(e.message); });
+load().catch(async error => {
+  try {
+    const response = await fetch('/library.json');
+    if (!response.ok) throw new Error();
+    const snapshot = await response.json();
+    if (sha) return;
+    library = snapshot;
+    render();
+    el('editor').hidden = false;
+    el('logout').hidden = true;
+    el('reload').hidden = true;
+    message(error.status === 401 ? 'تُعرض نسخة المكتبة المحلية. سجّل الدخول لحفظ التعديلات على GitHub.' : error.message);
+  } catch {
+    if (error.status !== 401) message(error.message);
+  }
+});

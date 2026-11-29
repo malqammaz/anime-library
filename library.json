@@ -4772,6 +4772,18 @@
               "type": "host-link",
               "url": "https://dood.to/d/ozf4y1q1eigr",
               "quality": ""
+            },
+            {
+              "label": "vidara FHD",
+              "type": "player",
+              "url": "https://vidara.to/e/YWagpqbKvVEgz",
+              "quality": "FHD"
+            },
+            {
+              "label": "vidara",
+              "type": "host-link",
+              "url": "https://vidara.to/YWagpqbKvVEgz",
+              "quality": ""
             }
           ]
         }

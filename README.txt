@@ -26,3 +26,11 @@
 حذف أنمي: افتح صفحة حلقاته ← حذف الأنمي ← أدخل Fine-grained GitHub token مخصصاً لمستودع malqammaz/anime-library بصلاحية Contents: Read and write ← حذف من المكتبة. يحذف السجل من ملف GitHub ثم يعيدك إلى الصفحة الرئيسية. الإلغاء لا يحذف شيئاً، والخطأ يبقيك في الصفحة مع رسالة. التوكن يُرسل إلى api.github.com فقط، ويبقى في ذاكرة الصفحة دون حفظه في Local Storage أو Session Storage، ويُمسح عند إغلاق الصفحة أو تحديثها. إعادة التحميل تتطلب إدخاله مجدداً. لا تضع توكن في المستودع أو الرابط. تُقرأ أحدث نسخة قبل الحذف ويُعاد المحاولة عند تعارض التعديل للحفاظ على الإضافات المتزامنة. لا يُحذف أي سجل عند وجود عدة مطابقات.
 لإفراغ المكتبة من GitHub، افتح Actions ثم Reset anime library ثم Run workflow. سيُحدّث هذا الإجراء library.json إلى {"anime": []} ويضيف التغيير إلى الفرع الذي تم اختياره.
 التحقق: فحص JavaScript، وإضافة/إلغاء علامة المشاهدة في المتصفح وبقاؤها بعد إعادة تحميل الصفحة. لا يتداخل زر المشاهدة مع رابط فتح الأنمي.
+
+صفحة الإدارة المحلية (Node.js 22 أو أحدث)
+1. من GitHub → Settings → Developer settings → GitHub Apps أنشئ تطبيقاً. ضع رابط المستودع في Homepage URL، وفعّل Enable Device Flow، واضبط Repository permissions → Contents على Read and write. يمكن تعطيل Webhook. اختر Only on this account.
+2. من Install App ثبّت التطبيق على مستودع malqammaz/anime-library فقط. انسخ Client ID من إعدادات التطبيق.
+3. في PowerShell من مجلد المشروع:
+   $env:GITHUB_CLIENT_ID = "YOUR_CLIENT_ID"
+   node tools/admin-server.mjs
+4. افتح http://127.0.0.1:4317 واختر تسجيل الدخول، ثم افتح رابط GitHub وأدخل الرمز الظاهر. بعد الموافقة يمكنك تحرير الأنميات والحلقات والروابط بصيغة JSON وحفظها على main. لإيقاف الخادم اضغط Ctrl+C.

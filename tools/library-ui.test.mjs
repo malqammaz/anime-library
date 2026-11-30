@@ -34,3 +34,15 @@ test('database failure retains the cached catalog',async()=>{
   assert.match(document.getElementById('items').textContent,/Test/);
   assert.equal(document.getElementById('message').hidden,false);
 });
+
+test('clearing a search with no matches restores the catalog',async()=>{
+  const document=await setup();
+  const search=document.getElementById('search');
+  const items=document.getElementById('items');
+  search.value='no matching title';
+  search.dispatchEvent(new document.defaultView.Event('input'));
+  assert.equal(items.querySelectorAll('.card').length,0);
+  items.querySelector('.empty button').click();
+  assert.equal(search.value,'');
+  assert.match(items.querySelector('.card-link').textContent,/Other/);
+});

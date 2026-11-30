@@ -2,17 +2,9 @@ name: Sync anime library
 
 on:
   schedule:
-    # 03:17, 09:17, 15:17 and 21:17 in Jordan (UTC+3).
-    - cron: '17 */6 * * *'
+    # 03:17 and 15:17 in Jordan (UTC+3).
+    - cron: '17 0,12 * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/sync-library.yml'
-      - 'tools/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'catalog-database.js'
 
 permissions:
   contents: write

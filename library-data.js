@@ -1,0 +1,58 @@
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeLink(link) {
+  if (!link || typeof link !== 'object') throw new Error('صيغة رابط غير صحيحة.');
+  const url = safeUrl(link.url);
+  if (!url) throw new Error('يوجد رابط غير صالح؛ استخدم http أو https.');
+  return {
+    url,
+    label: String(link.label || new URL(url).hostname),
+    quality: String(link.quality || ''),
+    type: String(link.type || ''),
+  };
+}
+
+function normalizeEpisode(episode, index) {
+  if (!episode || !Array.isArray(episode.links)) throw new Error(`روابط الحلقة ${index + 1} غير صحيحة.`);
+  const number = episode.number ?? index + 1;
+  return {
+    number,
+    title: String(episode.title || `الحلقة ${number}`),
+    links: episode.links.map(normalizeLink),
+  };
+}
+
+function normalizeAnime(anime, index) {
+  if (!anime || (anime.episodes !== undefined && !Array.isArray(anime.episodes))) {
+    throw new Error(`قائمة الحلقات غير صحيحة في العنصر ${index + 1}.`);
+  }
+  return {
+    title: String(anime.title || anime.name || `أنمي ${index + 1}`),
+    animeUrl: safeUrl(anime.animeUrl),
+    image: safeUrl(anime.image || anime.poster || ''),
+    episodes: (anime.episodes || []).map(normalizeEpisode),
+  };
+}
+
+export function normalizeLibrary(data) {
+  if (Array.isArray(data?.anime)) return {anime: data.anime.map(normalizeAnime)};
+  if (Array.isArray(data?.episodes)) return {anime: [normalizeAnime(data, 0)]};
+  throw new Error('الملف يجب أن يحتوي anime أو episodes.');
+}
+
+export function parseLibraryRoute(hash, library) {
+  const match = hash.match(/^#anime\/(\d+)(?:\/episode\/(\d+))?$/);
+  if (!match) return {};
+  const ai = Number(match[1]);
+  const ei = match[2] === undefined ? undefined : Number(match[2]);
+  const anime = library.anime[ai];
+  if (!anime || (ei !== undefined && !anime.episodes[ei])) return {};
+  return {ai, ei};
+}

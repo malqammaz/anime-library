@@ -1,11 +1,12 @@
+import {api} from './admin-api.js';
+import {renderCatalog} from './admin-view.js';
+
 const el = id => document.getElementById(id);
 let sha, original, library, pendingUrl;
 let editorBusy = false;
 const serialize = () => JSON.stringify(library, null, 2) + '\n';
 const dirty = () => original !== undefined && serialize() !== original;
 const message = text => { el('status').textContent = text; };
-const normalized = value => String(value ?? '').normalize('NFKC').trim().toLowerCase()
-  .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 
 function animeUrl(value) {
   try {
@@ -19,79 +20,28 @@ function animeUrl(value) {
   }
 }
 
-function removeButton(label, prompt, remove) {
-  const button = document.createElement('button');
-  button.className = 'danger';
-  button.textContent = label;
-  button.disabled = editorBusy;
-  button.onclick = () => {
-    if (!confirm(prompt)) return;
-    remove();
-    updateDraft();
-  };
-  return button;
+function render() {
+  renderCatalog(el('catalog'), library.anime, el('search').value, {
+    busy: editorBusy,
+    onRemoveEpisode: sha ? removeEpisode : undefined,
+    onRemoveShow: sha ? removeShow : undefined,
+  });
 }
 
-function render() {
-  const catalog = el('catalog');
-  const expanded = new Set(Array.from(catalog.querySelectorAll('details[open]'), item => item.show));
-  const query = normalized(el('search').value);
-  catalog.replaceChildren();
+function removeEpisode(show, episode) {
+  show.episodes = show.episodes.filter(item => item !== episode);
+  updateDraft();
+}
 
-  for (const show of library.anime) {
-    const title = show.title || show.animeUrl;
-    const episodes = Array.isArray(show.episodes) ? show.episodes : [];
-    const matchesShow = normalized(title + ' ' + (show.animeUrl || '')).includes(query);
-    const matches = matchesShow ? episodes : episodes.filter(episode =>
-      normalized((episode.title || '') + ' ' + episode.number).includes(query));
-    if (!matchesShow && !matches.length) continue;
-
-    const row = document.createElement('article');
-    row.className = 'anime-row';
-    const details = document.createElement('details');
-    details.show = show;
-    details.open = Boolean(query) || expanded.has(show);
-    const summary = document.createElement('summary');
-    summary.textContent = title + ' (' + episodes.length + ' حلقة)';
-    details.append(summary);
-    if (!episodes.length) {
-      const empty = document.createElement('p');
-      empty.textContent = 'لا توجد حلقات بعد.';
-      details.append(empty);
-    }
-    for (const episode of matches) {
-      const episodeRow = document.createElement('div');
-      episodeRow.className = 'episode-row';
-      const name = document.createElement('span');
-      name.textContent = episode.title || 'الحلقة ' + episode.number;
-      episodeRow.append(name);
-      if (sha) episodeRow.append(removeButton('حذف الحلقة', 'حذف ' + name.textContent + ' من ' + title + '؟', () => {
-        show.episodes = episodes.filter(item => item !== episode);
-      }));
-      details.append(episodeRow);
-    }
-    row.append(details);
-    if (sha) row.append(removeButton('حذف الأنمي', 'حذف ' + title + ' وكل حلقاته؟', () => {
-      library.anime = library.anime.filter(item => item !== show);
-    }));
-    catalog.append(row);
-  }
-  if (!catalog.childElementCount) catalog.textContent = query ? 'لا توجد نتائج للبحث.' : 'المكتبة فارغة.';
+function removeShow(show) {
+  library.anime = library.anime.filter(item => item !== show);
+  updateDraft();
 }
 
 function updateDraft() {
   render();
   el('save').disabled = !dirty();
   message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة على GitHub.' : 'لا توجد تعديلات للحفظ.');
-}
-async function api(path, body) {
-  const response = await fetch('/api/' + path, body === undefined ? {} : {
-    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
-  });
-  if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('شغّل صفحة الإدارة من الخادم المحلي الموضّح في README.');
-  const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error), {status: response.status});
-  return data;
 }
 async function load() {
   const file = await api('library');

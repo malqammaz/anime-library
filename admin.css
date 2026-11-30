@@ -1,0 +1,129 @@
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: #f4f5f0;
+  color: #172a26;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+
+main {
+  max-width: 960px;
+  margin: auto;
+  padding: 6vh 20px;
+}
+
+header {
+  border-bottom: 2px solid #235c4f;
+  padding-bottom: 1em;
+}
+
+h1 {
+  margin: .25em 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+
+section {
+  margin-top: 20px;
+  padding: clamp(16px, 4vw, 32px);
+  background: white;
+  border: 1px solid #cdd6ce;
+  border-radius: 12px;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  padding: 8px 16px;
+  background: #225749;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.secondary {
+  background: #e6ece7;
+  color: #19372e;
+}
+
+.danger {
+  background: #f9e8e8;
+  color: #902d2d;
+}
+
+input {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #aebeb6;
+  border-radius: 6px;
+}
+
+:is(button, a, input, summary):focus-visible {
+  outline: 3px solid #cc8727;
+}
+
+code {
+  display: inline-block;
+}
+
+a {
+  color: #20574a;
+}
+
+output {
+  font: bold 1.25em monospace;
+  letter-spacing: .1em;
+}
+
+#status {
+  min-height: 1.6em;
+}
+
+.toolbar, .add-form, .anime-row, .episode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.toolbar, .add-form {
+  margin: 16px 0;
+}
+
+.toolbar input, .add-form input {
+  flex: 1 1 240px;
+}
+
+.anime-row, .episode-row {
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #e6ece7;
+}
+
+.anime-row details {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.episode-row button {
+  padding: 4px 10px;
+}

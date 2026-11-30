@@ -28,8 +28,6 @@ jobs:
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -39,11 +37,19 @@ jobs:
       - name: Install MEGA downloader
         if: vars.ENABLE_VIDEO_MIRROR == 'true'
         run: sudo apt-get update && sudo apt-get install -y megatools
+      - name: Initialize the database on first run
+        id: seed
+        run: node tools/seed-catalog.mjs
+        env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
       - name: Collect episodes and save library changes
-        run: |
-          node tools/seed-catalog.mjs
-          npm run sync
+        run: npm run sync
         env:
           SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENABLE_VIDEO_MIRROR: ${{ vars.ENABLE_VIDEO_MIRROR }}
+      - name: Publish database snapshot when changed
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
+        run: bash tools/publish-catalog-snapshot.sh

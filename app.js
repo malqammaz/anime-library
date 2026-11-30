@@ -1,16 +1,19 @@
 import {createCatalogDatabase} from './catalog-database.js';
-import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-anime-links';
+import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-en';
 import {createWatchHistory, episodeKey} from './watch-history.js';
 
 (() => {
   'use strict';
   const KEY = 'anime-library-v1';
   const $ = id => document.getElementById(id);
+  const titleOrder = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
+  const countLabel = (count, singular, plural = singular + 's') =>
+    `${count.toLocaleString('en')} ${count === 1 ? singular : plural}`;
   const videoAsset = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
   const sample = { anime: [{ title: 'The Vermilion Mask', episodes: [
-    { number: 1, title: 'الحلقة 1', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/n0suxtoym77y'}] },
-    { number: 2, title: 'الحلقة 2', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/nclsplww5sid'}] },
-    { number: 3, title: 'الحلقة 3', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/ojsvdvetmz5u'},{label:'Uqload',quality:'FHD',url:'https://uqload.vc/embed-mqgjo0ipz3nm.html'}] }
+    { number: 1, title: 'Episode 1', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/n0suxtoym77y'}] },
+    { number: 2, title: 'Episode 2', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/nclsplww5sid'}] },
+    { number: 3, title: 'Episode 3', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/ojsvdvetmz5u'},{label:'Uqload',quality:'FHD',url:'https://uqload.vc/embed-mqgjo0ipz3nm.html'}] }
   ] }] };
   let library = location.protocol === 'file:' ? sample : {anime: []};
   let catalogLoading = location.protocol !== 'file:';
@@ -35,10 +38,10 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       if (key) await sharedHistory.set(key, !watchHistory.has(key));
       watchHistory.replace(await sharedHistory.load());
       watchReady = true;
-      $('watch-status').textContent = 'سجل المشاهدة مشترك بين جميع الزوار.';
+      $('watch-status').textContent = 'Watch history is shared with all visitors.';
     } catch {
       watchReady = false;
-      $('watch-status').textContent = 'تعذّر تحديث سجل المشاهدة. أعد تحميل الصفحة للتحقق.';
+      $('watch-status').textContent = 'Could not update watch history. Reload the page to try again.';
     } finally {
       watchBusy = false;
       render();
@@ -88,7 +91,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       title.textContent = anime.title;
       const number = document.createElement('span');
       number.className = 'meta';
-      number.textContent = `الحلقة ${episode.number}`;
+      number.textContent = `Episode ${episode.number}`;
       const details = document.createElement('span');
       details.className = 'latest-details';
       details.append(title, number);
@@ -102,26 +105,26 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     const {ai,ei}=route(),a=library.anime[ai],e=a?.episodes[ei];
     const isHome = !a;
     renderLatestEpisodes(ai === undefined);
-    $('title').textContent=e?.title || a?.title || 'مكتبة الأنمي';
-    $('title').dir=a?'auto':'rtl';
-    $('subtitle').textContent=e?'اختر مصدر المشاهدة المناسب.':a?'اختر حلقة لعرض مصادر المشاهدة.':'ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.';
-    $('collection-heading').textContent=e?'مصادر المشاهدة':a?'الحلقات':'جميع الأنميات';
-    const searchLabel=e?'ابحث عن سيرفر أو جودة':a?'ابحث عن حلقة':'ابحث عن أنمي';
+    $('title').textContent=e?.title || a?.title || 'Anime Library';
+    $('title').dir=a?'auto':'ltr';
+    $('subtitle').textContent=e?'Choose a source to watch this episode.':a?'Choose an episode to see where to watch it.':'Browse the catalog and find episodes to watch.';
+    $('collection-heading').textContent=e?'Viewing sources':a?'Episodes':'All anime';
+    const searchLabel=e?'Search sources or video quality':a?'Search episodes':'Search anime';
     $('search').placeholder=searchLabel+'…';
     $('search').setAttribute('aria-label',searchLabel);
     $('stats').hidden=!isHome || (catalogLoading && !library.anime.length);
     $('stats').replaceChildren();
     const shows = library.anime.length;
     const viewed = library.anime.filter(show => watchHistory.hasWatchedAnime(show)).length;
-    for(const [value,label] of [[shows,'أنمي'],[viewed,'تمت مشاهدته']]){
+    for(const [value,label] of [[shows,'Anime'],[viewed,'Watched']]){
       const stat=document.createElement('div');stat.className='stat';
-      const number=document.createElement('strong');number.textContent=value.toLocaleString('ar');
+      const number=document.createElement('strong');number.textContent=value.toLocaleString('en');
       const name=document.createElement('span');name.textContent=label;stat.append(number,name);$('stats').append(stat);
     }
     $('breadcrumbs').hidden=isHome;
     $('breadcrumbs').replaceChildren();
     if(a){
-      crumb('المكتبة','#');
+      crumb('Library','#');
       crumb(a.title,e?`#anime/${ai}`:undefined);
       if(e) crumb(e.title);
       $('breadcrumbs').lastElementChild.setAttribute('aria-current','page');
@@ -130,15 +133,17 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     const entries=e?e.links.map(l=>{
       const asset = l.url.match(videoAsset)?.[1];
       return {
-        title:asset?'شاهد الآن':l.label,
-        meta:asset?'تشغيل الفيديو داخل المكتبة':l.type==='host-link'?'صفحة استضافة · فتح المشاهدة':'رابط مشاهدة · فتح السيرفر',
-        url:l.url,badge:l.quality,icon:'▷',asset,
+        title:asset?'Watch now':l.label,
+        meta:asset?'Play in the library':l.type==='host-link'?'Hosting page':'External player',
+        url:l.url,hostname:new URL(l.url).hostname,badge:l.quality,icon:'▷',asset,
       };
-    }):a?a.episodes.map((ep,i)=>({title:ep.title,episodeKey:episodeKey(a,ep),meta:'عرض السيرفرات',href:`#anime/${ai}/episode/${i}`,icon:String(ep.number).padStart(2,'0')})):library.anime.map((item,i)=>({title:item.title,image:item.image,showViewed:watchHistory.hasWatchedAnime(item),meta:`${item.episodes.length.toLocaleString('ar')} حلقة`,href:`#anime/${i}`,icon:'▤'}));
-    const filtered=entries.filter(x=>(x.title+' '+x.meta+' '+(x.badge||'')).toLowerCase().includes(query));
-    if($('sort').value==='name')filtered.sort((x,y)=>x.title.localeCompare(y.title,'ar',{numeric:true}));
+    }):a?a.episodes.map((ep,i)=>({title:ep.title,episodeKey:episodeKey(a,ep),meta:'View sources',number:ep.number,href:`#anime/${ai}/episode/${i}`,icon:String(ep.number).padStart(2,'0')})):library.anime.map((item,i)=>({title:item.title,image:item.image,showViewed:watchHistory.hasWatchedAnime(item),meta:countLabel(item.episodes.length,'episode'),href:`#anime/${i}`,icon:'▤'}));
+    const filtered=entries.filter(item=>[item.title,item.number,item.hostname,item.badge].some(value=>
+      value != null && String(value).toLowerCase().includes(query)
+    ));
+    if($('sort').value==='name')filtered.sort((x,y)=>titleOrder.compare(x.title,y.title));
     const loading = catalogLoading && !library.anime.length;
-    $('count').textContent=loading?'':`${filtered.length.toLocaleString('ar')} ${e?'مصدر':a?'حلقة':'أنمي'}`;
+    $('count').textContent=loading?'':e?countLabel(filtered.length,'source'):a?countLabel(filtered.length,'episode'):countLabel(filtered.length,'anime','anime');
     $('items').replaceChildren();
     $('items').className='grid'+(e?' links':a?' episodes':listView?' list':'');
     $('view').hidden=ai!==undefined;
@@ -168,20 +173,20 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       add('h3','',item.title).dir='auto';
       add('span','meta',item.meta);
       if(item.image){const img=document.createElement('img');img.className='cover';img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.src=item.image;img.addEventListener('error',()=>img.remove());artwork.append(img);}
-      if(item.badge)add('span','badge',item.badge);if(item.url)add('span','url',new URL(item.url).hostname);
+      if(item.badge)add('span','badge',item.badge);if(item.hostname)add('span','url',item.hostname);
       if(item.episodeKey){
         const viewed=watchHistory.has(item.episodeKey);
         const button=document.createElement('button');button.className='watched-toggle'+(viewed?' is-watched':'');
         button.disabled = watchBusy || !watchReady;
-        button.type='button';button.textContent=viewed?'✓ تمت المشاهدة':'وضع علامة كمُشاهد';
+        button.type='button';button.textContent=viewed?'✓ Watched':'Mark as watched';
         button.setAttribute('aria-pressed',String(viewed));
-        button.setAttribute('aria-label',`${viewed?'إلغاء علامة المشاهدة عن':'وضع علامة كمُشاهد على'} ${item.title}`);
+        button.setAttribute('aria-label',`${viewed?'Mark as unwatched':'Mark as watched'} ${item.title}`);
         button.dataset.episodeKey=item.episodeKey;
         button.addEventListener('click',async()=>{await syncWatchHistory(item.episodeKey);[...document.querySelectorAll('.watched-toggle')].find(b=>b.dataset.episodeKey===item.episodeKey)?.focus();});
         card.append(button);
       }
       if(item.showViewed){
-        const badge=document.createElement('span');badge.className='watched-label';badge.textContent='✓ تمت المشاهدة';card.append(badge);
+        const badge=document.createElement('span');badge.className='watched-label';badge.textContent='✓ Watched';card.append(badge);
       }
       $('items').append(card);
     }
@@ -189,12 +194,12 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       const empty=document.createElement('div');
       empty.className='empty';
       const summary=document.createElement('p');
-      summary.textContent=loading?'جارٍ تحميل المكتبة…':query?'لا توجد نتائج مطابقة.':e?'لا توجد مصادر مشاهدة لهذه الحلقة.':a?'لا توجد حلقات لهذا الأنمي.':'لا توجد أنميات لعرضها.';
+      summary.textContent=loading?'Loading the library…':query?'No results match your search.':e?'This episode has no viewing sources yet.':a?'This anime has no episodes yet.':'The catalog is empty.';
       empty.append(summary);
       if(query && !loading){
         const clear=document.createElement('button');
         clear.type='button';
-        clear.textContent='مسح البحث';
+        clear.textContent='Clear search';
         clear.addEventListener('click',()=>{
           $('search').value='';
           render();
@@ -228,7 +233,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       if (!record) throw new Error('Catalog has not been initialized.');
       library = normalizeLibrary(record.document);
       try { localStorage.setItem(KEY, JSON.stringify(library)); } catch {}
-    }).catch(() => notify('تعذّر تحميل أحدث نسخة من المكتبة من قاعدة البيانات.')).finally(() => {
+    }).catch(() => notify('Could not load the latest catalog. Reload the page to try again.')).finally(() => {
       catalogLoading = false;
       render();
     });

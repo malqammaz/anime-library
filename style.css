@@ -60,7 +60,7 @@ a { color: var(--accent); }
   border-radius: 1.4rem;
 }
 h1 { font-size: clamp(1.85rem, 5vw, 3.75rem); line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
-h1, .card h3, .latest-details strong { text-align: right; }
+h1, .card h3, .latest-details strong { text-align: match-parent; }
 .intro p { margin: .8rem 0 0; }
 p, .meta { color: var(--muted); line-height: 1.65; }
 .stats { display: flex; flex-wrap: wrap; background: #141523a6; border: 1px solid var(--line); border-radius: 1rem; }

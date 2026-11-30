@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: anime-library-sync
@@ -23,7 +23,3 @@ jobs:
         env:
           SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
         run: node tools/reset-catalog.mjs
-      - name: Publish the empty catalog snapshot
-        env:
-          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
-        run: bash tools/publish-catalog-snapshot.sh

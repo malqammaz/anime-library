@@ -17,20 +17,9 @@ function safeUrl(value) {
   if (!/^https?:$/.test(url.protocol)) throw new Error('Invalid URL');
   return url.href;
 }
-export function mergeCollected(library, collected, {onlyExisting = true, seedAnime = []} = {}) {
-  if (!Array.isArray(library.anime)) throw new Error('library.json must contain an anime array');
+export function mergeCollected(library, collected, {onlyExisting = true} = {}) {
+  if (!Array.isArray(library.anime)) throw new Error('The catalog must contain an anime array');
   const staged = structuredClone(library);
-  const seedImages = new Map();
-  for (const anime of seedAnime) {
-    const key = pageKey(anime.animeUrl);
-    if (!key || !pageKey(anime.image)) continue;
-    seedImages.set(key, safeUrl(anime.image));
-  }
-  for (const anime of staged.anime) {
-    if (!anime || anime.image) continue;
-    const image = seedImages.get(pageKey(anime.animeUrl));
-    if (image) anime.image = image;
-  }
   const counts = {shows: 0, addedEpisodes: 0, updatedEpisodes: 0};
   for (const data of collected) {
     if (typeof data.title !== 'string' || !data.title.trim() || !Array.isArray(data.episodes)) throw new Error('Invalid extracted anime');
@@ -49,25 +38,25 @@ export function mergeCollected(library, collected, {onlyExisting = true, seedAni
     if (data.image) show.image = safeUrl(data.image);
     if (!Object.hasOwn(show, 'episodes')) show.episodes = [];
     if (!Array.isArray(show.episodes)) throw new Error('Invalid stored episode list');
-    const valid = data.episodes.filter(e => !e.error && Array.isArray(e.links) && e.links.length);
-    for (const episode of valid) {
+    for (const episode of data.episodes) {
       const number = numberOf(episode.number);
+      const hasLinks = !episode.error && Array.isArray(episode.links) && episode.links.length > 0;
       let old = show.episodes.find(e => numberOf(e.number) === number);
       if (!old) { old = {number, title: episode.title || `الحلقة ${number}`, links: []}; show.episodes.push(old); counts.addedEpisodes++; }
-      else counts.updatedEpisodes++;
+      else if (hasLinks) counts.updatedEpisodes++;
+      if (!hasLinks) continue;
       if (!old.title || /^مشاهدة(?: الحلقة)?$/.test(old.title.trim())) old.title = `الحلقة ${number}`;
       if (!Array.isArray(old.links)) throw new Error('Invalid stored episode links');
-      const rank = {player: 4, media: 3, iframe: 2, 'host-link': 1};
+      const links = new Map(old.links.filter(link => link.source !== 'yalanime').map(link => [link.url, link]));
       for (const link of episode.links) {
-        safeUrl(link.url);
-        const normalized = {...link, label: link.label || new URL(link.url).hostname};
+        const url = safeUrl(link.url);
+        const existing = links.get(url);
+        if (existing?.type === 'github-video') continue;
+        const normalized = {...existing, ...link, url, source: 'yalanime', label: link.label || new URL(url).hostname};
         if (!normalized.quality) normalized.quality = normalized.label.match(/\b(?:FHD|HD|SD|4K|1080p|720p|480p)\b/i)?.[0] || '';
-        const existing = old.links.find(l => l.url === link.url);
-        if (!existing) old.links.push(normalized);
-        else if ((rank[link.type] || 0) >= (rank[existing.type] || 0)) {
-          for (const [field, value] of Object.entries(normalized)) if (value !== '' && value != null) existing[field] = value;
-        }
+        links.set(url, normalized);
       }
+      old.links = [...links.values()];
     }
     show.episodes.sort((a, b) => numberOf(a.number) - numberOf(b.number));
     counts.shows++;

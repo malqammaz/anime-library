@@ -6,17 +6,11 @@ export function workflowDatabase() {
   return createCatalogDatabase({apiKey, token: apiKey.startsWith('eyJ') ? apiKey : undefined});
 }
 
-export function workflowCatalogRequest(database) {
-  return async (method, body) => {
-    if (method === 'GET') {
-      const record = await database.load();
-      if (!record) throw new Error('Seed the Supabase catalog before running sync.');
-      return {
-        encoding: 'base64',
-        content: Buffer.from(JSON.stringify(record.document)).toString('base64'),
-        sha: String(record.revision),
-      };
-    }
-    return database.save(JSON.parse(Buffer.from(body.content, 'base64').toString('utf8')), Number(body.sha));
-  };
+export async function loadWorkflowCatalog(database) {
+  const record = await database.load();
+  if (!record) throw new Error('Initialize the Supabase catalog before running sync.');
+  if (!Array.isArray(record.document?.anime) || !Number.isSafeInteger(record.revision)) {
+    throw new Error('Invalid Supabase catalog response.');
+  }
+  return record;
 }

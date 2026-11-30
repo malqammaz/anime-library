@@ -3,7 +3,8 @@ import {pathToFileURL} from 'node:url';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './library-merge.mjs';
 import {prepareVideos, releaseStorage} from './video-mirror.mjs';
-import {workflowCatalogRequest, workflowDatabase} from './catalog-database.mjs';
+import {loadWorkflowCatalog, workflowDatabase} from './catalog-database.mjs';
+import {createCatalogDatabase} from '../catalog-database.js';
 
 const SITE = 'https://yalanime.com';
 const REPOSITORY = 'malqammaz/anime-library';
@@ -56,31 +57,21 @@ export async function collectShow(show, {source, deadline, fetchHtml = fetchPage
   const bounded = source.replace(deadlineMarker, 'const deadline = Math.min(runDeadline, Date.now() + 10 * 60 * 1000);');
   const invoke = new AsyncFunction('document', 'location', 'DOMParser', 'fetch', 'runDeadline', bounded);
   const result = await invoke(doc, base, DOMParser, fetchHtml, deadline);
-  if (result.error || !result.episodes?.some(e => !e.error && e.links?.length)) throw new Error(result.error || 'No successfully extracted episodes');
+  if (result.error || !result.episodes?.length) throw new Error(result.error || 'No episodes discovered');
   const title = typeof show.title === 'string' && show.title.trim() ? show.title : result.title;
   if (!title) throw new Error('The anime page has no title');
   return {...result, title, animeUrl: base.href, originalUrl: show.animeUrl};
 }
 
-function decodeLibrary(file) {
-  if (file.encoding !== 'base64' || !file.content || !file.sha) throw new Error('Could not read library.json');
-  const library = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
-  if (!Array.isArray(library.anime)) throw new Error('Invalid library format');
-  return library;
-}
-export async function saveCollected(collected, request, applyVideos, seedAnime) {
+export async function saveCollected(collected, database, applyVideos) {
   for (let attempt = 0; attempt < 3; attempt++) {
     // Re-read immediately before writing so phone edits and new entries survive.
-    const file = await request('GET');
-    const latest = decodeLibrary(file);
-    const merged = mergeCollected(latest, collected, {seedAnime});
+    const {document: latest, revision} = await loadWorkflowCatalog(database);
+    const merged = mergeCollected(latest, collected);
     applyVideos?.(merged.library);
     if (JSON.stringify(latest) === JSON.stringify(merged.library)) return {unchanged: true, ...merged.counts};
     try {
-      await request('PUT', {
-        message: `Sync anime library (${merged.counts.shows} anime)`, branch: 'main', sha: file.sha,
-        content: Buffer.from(JSON.stringify(merged.library, null, 2) + '\n').toString('base64'),
-      });
+      await database.save(merged.library, revision);
       return {unchanged: false, ...merged.counts};
     } catch (error) {
       if (error.status !== 409 || attempt === 2) throw error;
@@ -94,10 +85,8 @@ export async function main() {
   const limit = limitArg ? Number(limitArg.split('=')[1]) : Infinity;
   if (!(limit > 0)) throw new Error('Invalid --limit');
   const token = process.env.GITHUB_TOKEN;
-  const request = dryRun ? null : workflowCatalogRequest(workflowDatabase());
-  const seed = JSON.parse(await readFile(new URL('../library.json', import.meta.url), 'utf8'));
-  const library = dryRun ? seed : decodeLibrary(await request('GET'));
-  if (!Array.isArray(library.anime)) throw new Error('Invalid anime list');
+  const database = dryRun ? createCatalogDatabase() : workflowDatabase();
+  const {document: library} = await loadWorkflowCatalog(database);
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
   const deadline = Date.now() + 90 * 60 * 1000;
   const collected = [], failures = [], skipped = [];
@@ -127,7 +116,7 @@ export async function main() {
       console.error(`Anime ${index + 1} failed: ${error.message}`);
     }
   }
-  const merged = mergeCollected(library, collected, {seedAnime: seed.anime});
+  const merged = mergeCollected(library, collected);
   let videos;
   if (!dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true') {
     try {
@@ -139,7 +128,7 @@ export async function main() {
     }
   }
   if (videos) console.log('[Video mirror] Saving video links to Supabase');
-  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, request, videos?.apply, seed.anime);
+  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, database, videos?.apply);
   await videos?.prune();
   if (videos) console.log(`[Video mirror] Finished with ${videos.linkedCount} video links`);
   const report = {saved, extracted: collected.length, ...(videos && {videoLinks: videos.linkedCount}), failures, skipped};

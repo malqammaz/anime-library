@@ -21,7 +21,7 @@ create table if not exists catalog_private.relational_catalog_state (
   revision bigint not null default 0,
   initialized boolean not null default false
 );
-insert into catalog_private.relational_catalog_state (id) values (true) on conflict do nothing;
+insert into catalog_private.relational_catalog_state (id, initialized) values (true, true) on conflict do nothing;
 
 alter table public.animes enable row level security;
 alter table public.episodes enable row level security;

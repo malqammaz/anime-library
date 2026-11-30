@@ -15,7 +15,6 @@ const playerHtml = `<html><head><title>Episode</title></head><body>
 const fixtureFetch = async page => ({ok: true, url: page, text: async () => page.includes('/watch/') ? playerHtml : showHtml});
 const episode = {number: 1, title: 'الحلقة 1', links: [{url: 'https://player.example/1', label: 'Player HD', type: 'player'}]};
 const extracted = () => ({title: 'Test Anime', animeUrl: url, image: 'https://images.example/poster.jpg', episodes: [structuredClone(episode)]});
-const file = (library, sha = 'current') => ({sha, encoding: 'base64', content: Buffer.from(JSON.stringify(library)).toString('base64')});
 
 test('Cloud collector extracts title, poster and player links using real HTML parsing', async () => {
   const result = await collectShow({animeUrl: url}, {source, deadline: Date.now() + 60000, fetchHtml: fixtureFetch});
@@ -48,39 +47,54 @@ test('Fills URL-only entries, preserves metadata and is idempotent', () => {
   assert.deepEqual(mergeCollected(first.library, [extracted()]).library, first.library);
   assert.equal(library.anime[0].title, undefined);
 });
-test('Retains old player links and ignores failed episodes', () => {
+test('Retains old player links and creates a placeholder for a failed episode', () => {
   const library = {anime: [{title: 'Test Anime', animeUrl: url, episodes: [{number: '01', links: [{url: 'https://old.example/1'}]}]}]};
   const data = extracted();
   data.episodes.push({number: 2, error: 'Timed out', links: []});
   const merged = mergeCollected(library, [data]);
-  assert.equal(merged.library.anime[0].episodes.length, 1);
+  assert.equal(merged.library.anime[0].episodes.length, 2);
   assert.equal(merged.library.anime[0].episodes[0].links.length, 2);
+  assert.deepEqual(merged.library.anime[0].episodes[1].links, []);
+  const recovered = mergeCollected(merged.library, [{...data, episodes: [{...episode, number: 2}]}]);
+  assert.equal(recovered.library.anime[0].episodes.length, 2);
+  assert.equal(recovered.library.anime[0].episodes[1].links.length, 1);
+});
+
+test('Returns discovered episodes even when none of their links load', async () => {
+  const fetchHtml = async page => {
+    if (page.includes('/watch/')) throw new Error('Timed out');
+    return fixtureFetch(page);
+  };
+  const result = await collectShow({animeUrl: url}, {source, deadline: Date.now() + 60000, fetchHtml});
+  assert.equal(result.episodes[0].number, 1);
+  assert.deepEqual(result.episodes[0].links, []);
 });
 test('Does not restore an entry removed during collection', () => {
   const result = mergeCollected({anime: []}, [extracted()]);
   assert.equal(result.library.anime.length, 0);
 });
-test('Unchanged sync does not send a GitHub write', async () => {
+test('Unchanged sync does not write to Supabase', async () => {
   const stored = mergeCollected({anime: [{animeUrl: url}]}, [extracted()]).library;
-  const result = await saveCollected([extracted()], async method => {
-    assert.equal(method, 'GET'); return file(stored);
+  const result = await saveCollected([extracted()], {
+    load: async () => ({document: stored, revision: 1}),
+    save: async () => assert.fail('Unexpected write'),
   });
   assert.equal(result.unchanged, true);
 });
-test('Retries a conflicting write with the latest SHA and keeps concurrent additions', async () => {
+test('Retries a conflicting write with the latest revision and keeps concurrent additions', async () => {
   let reads = 0, writes = 0;
-  const result = await saveCollected([extracted()], async (method, body) => {
-    if (method === 'GET') {
+  const result = await saveCollected([extracted()], {
+    async load() {
       reads++;
-      return file({anime: [{animeUrl: url}, ...(reads > 1 ? [{title: 'Added by phone', episodes: []}] : [])]}, `sha-${reads}`);
-    }
-    writes++;
-    assert.equal(body.sha, `sha-${reads}`);
-    if (writes === 1) { const error = new Error('Conflict'); error.status = 409; throw error; }
-    const saved = JSON.parse(Buffer.from(body.content, 'base64').toString());
-    assert.equal(saved.anime.length, 2);
-    assert.equal(saved.anime[1].title, 'Added by phone');
-    return {};
+      return {document: {anime: [{animeUrl: url}, ...(reads > 1 ? [{title: 'Added by phone', episodes: []}] : [])]}, revision: reads};
+    },
+    async save(document, revision) {
+      writes++;
+      assert.equal(revision, reads);
+      if (writes === 1) throw Object.assign(new Error('Conflict'), {status: 409});
+      assert.equal(document.anime.length, 2);
+      assert.equal(document.anime[1].title, 'Added by phone');
+    },
   });
   assert.equal(result.unchanged, false);
   assert.equal(writes, 2);

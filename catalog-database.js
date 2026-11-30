@@ -21,8 +21,6 @@ export function createCatalogDatabase({apiKey = publicKey, token, fetchImpl = fe
 
   return {
     load: () => call('/rest/v1/rpc/read_relational_catalog', {}),
-    isAdmin: () => call('/rest/v1/rpc/is_anime_catalog_admin', {}),
-    signIn: (email, password) => call('/auth/v1/token?grant_type=password', {email, password}),
     async save(document, revision) {
       const next = await call('/rest/v1/rpc/save_relational_catalog', {expected_revision: revision, document});
       if (next === null) throw Object.assign(new Error('تغيّرت المكتبة. أعد تحميلها قبل الحفظ.'), {status: 409});

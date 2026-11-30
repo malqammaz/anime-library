@@ -6,11 +6,15 @@ import {parseHTML} from 'linkedom';
 import {normalizeLibrary, parseLibraryRoute} from '../library-data.js';
 import {createWatchHistory, episodeKey} from '../watch-history.js';
 const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
-const source=(await readFile(new URL('../app.js',import.meta.url),'utf8')).replace(/^import[^\n]+\n/gm,'');
+const source=(await readFile(new URL('../app.js',import.meta.url),'utf8'))
+  .replace(/^import[^\n]+\n/gm,'')
+  .replace("import('./shared-watch-history.js?v=20261130-public')", 'loadWatchModule()');
 const anime={title:'Test',animeUrl:'https://yalanime.com/anime/test/',episodes:[]};
 const next={title:'Other',animeUrl:'https://yalanime.com/anime/other/',episodes:[]};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup({remove=async()=>({library:{anime:[next]}}),hash='#anime/0',fresh={anime:[anime,next]}}={}){
+async function setup({remove=async()=>({library:{anime:[next]}}),hash='#anime/0',fresh={anime:[anime,next]},
+  loadWatchModule=async()=>({createSharedWatchHistory:()=>({load:async()=>[]})}),
+  fetchCatalog=async()=>({ok:true,json:async()=>fresh})}={}){
   const {document,window}=parseHTML(html);
   const storage=new Map([['anime-library-v1',JSON.stringify({anime:[anime,next]})],['anime-library-watched-episodes-v1','["keep"]']]);
   const dialog=document.getElementById('delete-dialog');
@@ -21,9 +25,9 @@ async function setup({remove=async()=>({library:{anime:[next]}}),hash='#anime/0'
   const calls=[];
   runInNewContext(source,{document,window,location,URL,console,
     normalizeLibrary,parseLibraryRoute,createWatchHistory,episodeKey,
-    createSharedWatchHistory: () => ({load: async () => []}),
+    loadWatchModule,AbortSignal,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
-    fetch:async()=>({ok:true,json:async()=>fresh}),
+    fetch:fetchCatalog,
     deleteAnimeFromRepository:async data=>{calls.push(data);return remove(data);},
   });
   await tick();
@@ -63,4 +67,16 @@ test('Fresh server data overrides an older cached library',async()=>{
   const ui=await setup({hash:'',fresh:{anime:[next]}});
   assert.ok(ui.document.getElementById('items').textContent.includes('Other'));
   assert.ok(!ui.document.getElementById('items').textContent.includes('Test'));
+});
+
+test('bundled catalog renders even when the watch module and remote catalog fail', async () => {
+  const ui = await setup({
+    hash: '',
+    loadWatchModule: async () => { throw new Error('Watch module unavailable'); },
+    fetchCatalog: async url => url === './library.json'
+      ? {ok: true, json: async () => ({anime: [next]})}
+      : {ok: false, status: 503},
+  });
+  assert.match(ui.document.getElementById('items').textContent, /Other/);
+  assert.doesNotMatch(ui.document.getElementById('items').textContent, /Test/);
 });

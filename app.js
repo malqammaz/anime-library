@@ -1,7 +1,6 @@
 import {deleteAnimeFromRepository} from './github-library.js';
 import {normalizeLibrary, parseLibraryRoute} from './library-data.js';
 import {createWatchHistory, episodeKey} from './watch-history.js';
-import {createSharedWatchHistory} from './shared-watch-history.js';
 
 (() => {
   'use strict';
@@ -23,7 +22,7 @@ import {createSharedWatchHistory} from './shared-watch-history.js';
   try { const stored = localStorage.getItem(KEY); if (stored) library=normalizeLibrary(JSON.parse(stored)); } catch {}
   const notify = text => { $('message').textContent=text; $('message').hidden=false; };
   const watchHistory = createWatchHistory();
-  const sharedHistory = createSharedWatchHistory();
+  let sharedHistory;
   let watchBusy = false;
   let watchReady = false;
 
@@ -32,6 +31,10 @@ import {createSharedWatchHistory} from './shared-watch-history.js';
     watchBusy = true;
     render();
     try {
+      if (!sharedHistory) {
+        const {createSharedWatchHistory} = await import('./shared-watch-history.js?v=20261130-public');
+        sharedHistory = createSharedWatchHistory();
+      }
       if (key) await sharedHistory.set(key, !watchHistory.has(key));
       watchHistory.replace(await sharedHistory.load());
       watchReady = true;
@@ -192,9 +195,21 @@ import {createSharedWatchHistory} from './shared-watch-history.js';
   window.addEventListener('focus', () => void syncWatchHistory());
   if(location.protocol!=='file:') {
     const version = libraryVersion;
-    fetch(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`, {cache:'no-store'})
-      .then(r=>{if(!r.ok)throw Error();return r.json();})
-      .then(data=>{if(version !== libraryVersion)return;library=normalizeLibrary(data);try{localStorage.setItem(KEY,JSON.stringify(library));}catch{}render();})
-      .catch(()=>{if(version === libraryVersion)notify('تعذر جلب أحدث مكتبة. تحقق من الاتصال وأعد تحميل الصفحة.');});
+    const loadCatalog = async url => {
+      const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(8000)});
+      if (!response.ok) throw new Error('Catalog HTTP ' + response.status);
+      return normalizeLibrary(await response.json());
+    };
+    loadCatalog(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`)
+      .catch(() => loadCatalog('./library.json'))
+      .then(data => {
+        if (version !== libraryVersion) return;
+        library = data;
+        try { localStorage.setItem(KEY, JSON.stringify(library)); } catch {}
+        render();
+      })
+      .catch(() => {
+        if (version === libraryVersion) notify('تعذر تحميل المكتبة. تحقق من الاتصال وأعد تحميل الصفحة.');
+      });
   }
 })();

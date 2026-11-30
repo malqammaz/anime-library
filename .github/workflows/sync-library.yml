@@ -12,7 +12,6 @@ on:
       - 'tools/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'catalog-config.js'
 
 permissions:
   contents: write
@@ -43,4 +42,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENABLE_VIDEO_MIRROR: ${{ vars.ENABLE_VIDEO_MIRROR }}
-          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}

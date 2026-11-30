@@ -1,4 +1,4 @@
-import {browserCatalog, deleteAnimeFromRepository, useSupabase} from './github-library.js';
+import {deleteAnimeFromRepository} from './github-library.js';
 
 (() => {
   'use strict';
@@ -90,7 +90,7 @@ import {browserCatalog, deleteAnimeFromRepository, useSupabase} from './github-l
     $('count').textContent=ai===undefined?`${filtered.length} أنمي`:'';$('items').replaceChildren();
     $('items').className='grid'+(e?' links':a?' episodes':listView?' list':'');
     $('view').hidden=ai!==undefined;
-    $('anime-actions').hidden = useSupabase || ai === undefined || ei !== undefined;
+    $('anime-actions').hidden = ai === undefined || ei !== undefined;
     $('view').textContent=listView?'عرض بطاقات':'عرض قائمة';
     $('view').setAttribute('aria-pressed',String(listView));
     for(const item of filtered){
@@ -202,11 +202,8 @@ import {browserCatalog, deleteAnimeFromRepository, useSupabase} from './github-l
   render();
   if(location.protocol!=='file:') {
     const version = libraryVersion;
-    const request = useSupabase
-      ? browserCatalog().load().then(row => row.document)
-      : fetch(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`, {cache:'no-store'})
-        .then(r=>{if(!r.ok)throw Error();return r.json();});
-    request
+    fetch(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`, {cache:'no-store'})
+      .then(r=>{if(!r.ok)throw Error();return r.json();})
       .then(data=>{if(version !== libraryVersion)return;library=normalize(data);try{localStorage.setItem(KEY,JSON.stringify(library));}catch{}render();})
       .catch(()=>{if(version === libraryVersion)notify('تعذر جلب أحدث مكتبة. تحقق من الاتصال وأعد تحميل الصفحة.');});
   }

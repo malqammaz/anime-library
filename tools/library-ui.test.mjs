@@ -17,7 +17,7 @@ async function setup({remove=async()=>({library:{anime:[next]}}),hash='#anime/0'
   window.HTMLElement.prototype.focus=function(){};
   const location={hash,protocol:'https:'};
   const calls=[];
-  runInNewContext(source,{document,window,location,URL,console,useSupabase:false,
+  runInNewContext(source,{document,window,location,URL,console,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
     fetch:async()=>({ok:true,json:async()=>fresh}),
     deleteAnimeFromRepository:async data=>{calls.push(data);return remove(data);},

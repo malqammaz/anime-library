@@ -52,4 +52,3 @@ export async function deleteAnimeFromRepository({anime, token, fetchImpl = fetch
     }
   }
 }
-export {browserCatalog, useSupabase} from './supabase-catalog.js';

@@ -6,7 +6,7 @@ const client = process.env.GITHUB_CLIENT_ID;
 const port = Number(process.env.PORT || 4317);
 const endpoint = 'https://api.github.com/repos/malqammaz/anime-library/contents/library.json';
 const sessions = new Map();
-const assets = new Map([['/', ['admin.html', 'text/html']], ['/admin.html', ['admin.html', 'text/html']], ['/admin.js', ['admin.js', 'text/javascript']], ['/catalog-config.js', ['catalog-config.js', 'text/javascript']], ['/supabase-catalog.js', ['supabase-catalog.js', 'text/javascript']], ['/library.json', ['library.json', 'application/json']]]);
+const assets = new Map([['/', ['admin.html', 'text/html']], ['/admin.html', ['admin.html', 'text/html']], ['/admin.js', ['admin.js', 'text/javascript']], ['/library.json', ['library.json', 'application/json']]]);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
 async function github(url, options) {
   const r = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(25000) });
@@ -35,7 +35,7 @@ export const server = http.createServer(async (req, res) => {
   const origin = 'http://127.0.0.1:' + server.address().port;
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; connect-src 'self' https://kkeccyhbpwevqfxpvuek.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   const json = value => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(value)); };
   try {
     if (req.headers.host !== new URL(origin).host) fail(403, 'عنوان محلي غير صالح.');

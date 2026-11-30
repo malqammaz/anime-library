@@ -20,15 +20,6 @@ summary{cursor:pointer;overflow-wrap:anywhere}
 </style>
 <main><header><span dir="ltr">anime-library / main</span><h1>إدارة مكتبة الأنمي</h1><code>library.json</code></header>
 <section id="auth"><button id="login">تسجيل الدخول عبر GitHub</button><div id="device" hidden><p>افتح GitHub وأدخل الرمز <output id="code" dir="ltr"></output></p><a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">فتح صفحة التفويض ↗</a></div></section>
-<section id="supabase-auth" hidden>
-  <form id="admin-login" class="add-form">
-    <label for="admin-email">البريد الإلكتروني</label>
-    <input id="admin-email" type="email" autocomplete="username" dir="ltr" required>
-    <label for="admin-password">كلمة مرور حساب الإدارة</label>
-    <input id="admin-password" type="password" autocomplete="current-password" required>
-    <button id="supabase-login">تسجيل الدخول</button>
-  </form>
-</section>
 <section id="editor" hidden>
   <div class="toolbar">
     <label for="search">بحث في الأنميات والحلقات</label>
@@ -46,4 +37,4 @@ summary{cursor:pointer;overflow-wrap:anywhere}
     <button class="secondary" id="logout">تسجيل الخروج</button>
   </div>
 </section>
-<p id="status" role="status" aria-live="polite"></p></main><script src="admin.js" type="module"></script></html>
+<p id="status" role="status" aria-live="polite"></p></main><script src="admin.js" defer></script></html>

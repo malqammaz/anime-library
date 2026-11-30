@@ -68,12 +68,12 @@ function decodeLibrary(file) {
   if (!Array.isArray(library.anime)) throw new Error('Invalid library format');
   return library;
 }
-export async function saveCollected(collected, request, applyVideos) {
+export async function saveCollected(collected, request, applyVideos, seedAnime) {
   for (let attempt = 0; attempt < 3; attempt++) {
     // Re-read immediately before writing so phone edits and new entries survive.
     const file = await request('GET');
     const latest = decodeLibrary(file);
-    const merged = mergeCollected(latest, collected);
+    const merged = mergeCollected(latest, collected, {seedAnime});
     applyVideos?.(merged.library);
     if (JSON.stringify(latest) === JSON.stringify(merged.library)) return {unchanged: true, ...merged.counts};
     try {
@@ -95,7 +95,8 @@ export async function main() {
   if (!(limit > 0)) throw new Error('Invalid --limit');
   const token = process.env.GITHUB_TOKEN;
   const request = dryRun ? null : workflowCatalogRequest(workflowDatabase());
-  const library = dryRun ? JSON.parse(await readFile('library.json', 'utf8')) : decodeLibrary(await request('GET'));
+  const seed = JSON.parse(await readFile(new URL('../library.json', import.meta.url), 'utf8'));
+  const library = dryRun ? seed : decodeLibrary(await request('GET'));
   if (!Array.isArray(library.anime)) throw new Error('Invalid anime list');
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
   const deadline = Date.now() + 90 * 60 * 1000;
@@ -126,7 +127,7 @@ export async function main() {
       console.error(`Anime ${index + 1} failed: ${error.message}`);
     }
   }
-  const merged = mergeCollected(library, collected);
+  const merged = mergeCollected(library, collected, {seedAnime: seed.anime});
   let videos;
   if (!dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true') {
     try {
@@ -138,7 +139,7 @@ export async function main() {
     }
   }
   if (videos) console.log('[Video mirror] Saving video links to Supabase');
-  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, request, videos?.apply);
+  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, request, videos?.apply, seed.anime);
   await videos?.prune();
   if (videos) console.log(`[Video mirror] Finished with ${videos.linkedCount} video links`);
   const report = {saved, extracted: collected.length, ...(videos && {videoLinks: videos.linkedCount}), failures, skipped};

@@ -17,9 +17,20 @@ function safeUrl(value) {
   if (!/^https?:$/.test(url.protocol)) throw new Error('Invalid URL');
   return url.href;
 }
-export function mergeCollected(library, collected, {onlyExisting = true} = {}) {
+export function mergeCollected(library, collected, {onlyExisting = true, seedAnime = []} = {}) {
   if (!Array.isArray(library.anime)) throw new Error('library.json must contain an anime array');
   const staged = structuredClone(library);
+  const seedImages = new Map();
+  for (const anime of seedAnime) {
+    const key = pageKey(anime.animeUrl);
+    if (!key || !pageKey(anime.image)) continue;
+    seedImages.set(key, safeUrl(anime.image));
+  }
+  for (const anime of staged.anime) {
+    if (!anime || anime.image) continue;
+    const image = seedImages.get(pageKey(anime.animeUrl));
+    if (image) anime.image = image;
+  }
   const counts = {shows: 0, addedEpisodes: 0, updatedEpisodes: 0};
   for (const data of collected) {
     if (typeof data.title !== 'string' || !data.title.trim() || !Array.isArray(data.episodes)) throw new Error('Invalid extracted anime');

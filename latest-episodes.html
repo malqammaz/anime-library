@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أحدث الحلقات المضافة</title>
+<style>
+body { margin: 0; background: #fafbfe; color: #192238; font: 16px system-ui, sans-serif; }
+main { max-width: 1120px; margin: auto; padding: 32px 20px; }
+h1 { font-size: clamp(24px, 5vw, 36px); }
+ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 14px; padding: 0; list-style: none; }
+li { background: white; border: 1px solid #e5e9f0; border-radius: 14px; overflow: hidden; }
+.cover { position: relative; aspect-ratio: 3 / 4; display: grid; place-items: center; background: #f0f3ff; color: #4259d5; font-size: 30px; }
+img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.details { padding: 12px; overflow-wrap: anywhere; }
+.details p { color: #515d72; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>أحدث الحلقات المضافة</h1>
+  <p id="status" role="status">جارٍ تحميل الحلقات…</p>
+  <ul id="episodes"></ul>
+</main>
+<script type="module">
+const endpoint = new URL('/rest/v1/episodes', 'https://kkeccyhbpwevqfxpvuek.supabase.co');
+endpoint.search = new URLSearchParams({
+  select: 'number,added_at,animes(title,image_url)',
+  added_at: 'not.is.null',
+  order: 'added_at.desc,anime_id.desc,position.desc,number.desc',
+  limit: '5',
+});
+const status = document.getElementById('status');
+const list = document.getElementById('episodes');
+
+try {
+  const response = await fetch(endpoint, {
+    headers: {apikey: 'sb_publishable_zn3FKbm7i5U3qX4m399n2g_3W7Wc1xu'},
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error('Request failed: ' + response.status);
+  const episodes = await response.json();
+  for (const episode of episodes) {
+    const item = document.createElement('li');
+    const cover = document.createElement('div');
+    cover.className = 'cover';
+    cover.setAttribute('aria-hidden', 'true');
+    cover.textContent = '▤';
+
+    const imageUrl = episode.animes?.image_url;
+    if (/^https?:\/\//i.test(imageUrl ?? '')) {
+      const image = document.createElement('img');
+      image.src = imageUrl;
+      image.alt = '';
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error', () => image.remove());
+      cover.append(image);
+    }
+
+    const details = document.createElement('div');
+    details.className = 'details';
+    const title = document.createElement('strong');
+    title.dir = 'auto';
+    title.textContent = episode.animes?.title || 'أنمي';
+    const number = document.createElement('p');
+    number.textContent = 'الحلقة ' + episode.number;
+    details.append(title, number);
+    item.append(cover, details);
+    list.append(item);
+  }
+  status.hidden = episodes.length > 0;
+  status.textContent = episodes.length ? '' : 'لا توجد حلقات مسجّل لها تاريخ إضافة بعد.';
+} catch {
+  status.textContent = 'تعذّر تحميل الحلقات. أعد تحميل الصفحة للمحاولة مجددًا.';
+}
+</script>
+</body>
+</html>

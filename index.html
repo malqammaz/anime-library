@@ -6,20 +6,10 @@
 <header><a class="brand" href="#"><span class="brand-icon" aria-hidden="true">▤</span><span>مكتبتي<small>ANIME LIBRARY</small></span></a></header>
 <main><div class="intro"><div><span class="eyebrow">مساحتك الخاصة للأنمي</span><h1 id="title">مكتبة الأنمي</h1><p id="subtitle">تصفّح الأنميات، افتح الحلقات، واختَر رابط المشاهدة.</p></div><div id="stats" class="stats" aria-label="إحصائيات المكتبة"></div></div>
 <nav id="breadcrumbs" aria-label="مسار المجلدات"></nav>
-<details>
-  <summary>ربط سجل المشاهدة بين الأجهزة</summary>
-  <form id="watch-pairing">
-    <label for="watch-code">رمز الربط الخاص</label>
-    <input id="watch-code" type="password" autocomplete="off" dir="ltr" required>
-    <button id="watch-connect">ربط الجهاز</button>
-  </form>
-  <button id="watch-disconnect" type="button" hidden>فصل الجهاز</button>
-  <p id="watch-status" role="status"></p>
-</details>
 <div class="toolbar"><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="ابحث عن أنمي…" aria-label="بحث"></label><div class="tools"><span id="count" role="status"></span><label class="sort-label">ترتيب <select id="sort" aria-label="ترتيب العناصر"><option value="default">الافتراضي</option><option value="name">الاسم</option></select></label><button id="view" class="secondary" aria-pressed="false">عرض قائمة</button></div></div>
 <div id="anime-actions" class="anime-actions" hidden><button id="delete-anime" class="danger secondary" type="button">حذف الأنمي</button></div>
 <p id="message" role="status" hidden></p><div id="items" class="grid"></div>
-</main><footer><span>مجلدات مرتّبة. مشاهدة أسهل.</span><span id="watch-storage">حالة المشاهدة محفوظة على جهازك</span></footer>
+</main><footer><span>مجلدات مرتّبة. مشاهدة أسهل.</span><span id="watch-status" role="status">جارٍ تحميل سجل المشاهدة…</span></footer>
 </div>
 <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
 <form id="delete-form">
@@ -36,5 +26,5 @@
 <div class="player-header"><h2 id="player-heading">مشغّل الحلقة</h2><button type="button" id="close-player" class="secondary" autofocus>إغلاق</button></div>
 <iframe id="video-frame" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </dialog>
-<script type="module" src="app.js?v=20261130-shared-watch"></script>
+<script type="module" src="app.js?v=20261130-public-watch"></script>
 </body></html>

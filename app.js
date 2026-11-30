@@ -1,7 +1,7 @@
 import {deleteAnimeFromRepository} from './github-library.js';
 import {normalizeLibrary, parseLibraryRoute} from './library-data.js';
 import {createWatchHistory, episodeKey} from './watch-history.js';
-import {createSharedWatchHistory, pairingStorageKey} from './shared-watch-history.js';
+import {createSharedWatchHistory} from './shared-watch-history.js';
 
 (() => {
   'use strict';
@@ -22,76 +22,28 @@ import {createSharedWatchHistory, pairingStorageKey} from './shared-watch-histor
   try { listView = localStorage.getItem('anime-library-list-view') === 'true'; } catch {}
   try { const stored = localStorage.getItem(KEY); if (stored) library=normalizeLibrary(JSON.parse(stored)); } catch {}
   const notify = text => { $('message').textContent=text; $('message').hidden=false; };
-  const localHistory = createWatchHistory(() => localStorage);
-  let watchHistory = localHistory;
-  let sharedHistory;
+  const watchHistory = createWatchHistory();
+  const sharedHistory = createSharedWatchHistory();
   let watchBusy = false;
+  let watchReady = false;
 
-  async function toggleWatched(key) {
+  async function syncWatchHistory(key) {
     if (watchBusy) return;
     watchBusy = true;
-    try {
-      if (sharedHistory) {
-        await sharedHistory.set(key, !watchHistory.has(key));
-        watchHistory.replace(await sharedHistory.load());
-      } else {
-        localHistory.toggle(key);
-      }
-    } catch {
-      notify(sharedHistory ? 'تعذّر تأكيد حالة المشاهدة. حدّث الصفحة للتحقق منها.' :
-        'تعذر حفظ حالة المشاهدة. تأكد من السماح بالتخزين في المتصفح.');
-    } finally {
-      watchBusy = false;
-      render();
-    }
-  }
-
-  async function connectWatchHistory(code, remember = false) {
-    if (watchBusy) return;
-    watchBusy = true;
-    $('watch-connect').disabled = true;
-    try {
-      const client = createSharedWatchHistory(code);
-      const keys = await client.load();
-      if (remember) localStorage.setItem(pairingStorageKey, code);
-      watchHistory = createWatchHistory(() => localStorage);
-      watchHistory.replace(keys);
-      sharedHistory = client;
-      $('watch-pairing').hidden = true;
-      $('watch-disconnect').hidden = false;
-      $('watch-storage').textContent = 'حالة المشاهدة محفوظة في السجل المشترك';
-      $('watch-status').textContent = 'تم ربط الجهاز.';
-    } catch (error) {
-      $('watch-status').textContent = error.message;
-      if (!remember) notify('تعذّر فتح سجل المشاهدة المشترك. حدّث الصفحة لإعادة المحاولة.');
-    } finally {
-      $('watch-code').value = '';
-      $('watch-connect').disabled = false;
-      watchBusy = false;
-      render();
-    }
-  }
-
-  $('watch-pairing').addEventListener('submit', event => {
-    event.preventDefault();
-    void connectWatchHistory($('watch-code').value.trim(), true);
-  });
-  $('watch-disconnect').addEventListener('click', () => {
-    if (watchBusy) return;
-    try {
-      localStorage.removeItem(pairingStorageKey);
-    } catch {
-      $('watch-status').textContent = 'تعذّر فصل الجهاز.';
-      return;
-    }
-    sharedHistory = undefined;
-    watchHistory = localHistory;
-    $('watch-pairing').hidden = false;
-    $('watch-disconnect').hidden = true;
-    $('watch-storage').textContent = 'حالة المشاهدة محفوظة على جهازك';
-    $('watch-status').textContent = 'تم فصل الجهاز.';
     render();
-  });
+    try {
+      if (key) await sharedHistory.set(key, !watchHistory.has(key));
+      watchHistory.replace(await sharedHistory.load());
+      watchReady = true;
+      $('watch-status').textContent = 'سجل المشاهدة مشترك بين جميع الزوار.';
+    } catch {
+      watchReady = false;
+      $('watch-status').textContent = 'تعذّر تحديث سجل المشاهدة. أعد تحميل الصفحة للتحقق.';
+    } finally {
+      watchBusy = false;
+      render();
+    }
+  }
 
   const route = () => parseLibraryRoute(location.hash, library);
 
@@ -148,11 +100,12 @@ import {createSharedWatchHistory, pairingStorageKey} from './shared-watch-histor
       if(item.episodeKey){
         const viewed=watchHistory.has(item.episodeKey);
         const button=document.createElement('button');button.className='watched-toggle'+(viewed?' is-watched':'');
+        button.disabled = watchBusy || !watchReady;
         button.type='button';button.textContent=viewed?'✓ تمت المشاهدة':'وضع علامة كمُشاهد';
         button.setAttribute('aria-pressed',String(viewed));
         button.setAttribute('aria-label',`${viewed?'إلغاء علامة المشاهدة عن':'وضع علامة كمُشاهد على'} ${item.title}`);
         button.dataset.episodeKey=item.episodeKey;
-        button.addEventListener('click',async()=>{await toggleWatched(item.episodeKey);[...document.querySelectorAll('.watched-toggle')].find(b=>b.dataset.episodeKey===item.episodeKey)?.focus();});
+        button.addEventListener('click',async()=>{await syncWatchHistory(item.episodeKey);[...document.querySelectorAll('.watched-toggle')].find(b=>b.dataset.episodeKey===item.episodeKey)?.focus();});
         card.append(button);
       }
       if(item.showViewed){
@@ -235,10 +188,8 @@ import {createSharedWatchHistory, pairingStorageKey} from './shared-watch-histor
     render();
   });
   render();
-  try {
-    const code = localStorage.getItem(pairingStorageKey);
-    if (code) void connectWatchHistory(code);
-  } catch {}
+  void syncWatchHistory();
+  window.addEventListener('focus', () => void syncWatchHistory());
   if(location.protocol!=='file:') {
     const version = libraryVersion;
     fetch(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`, {cache:'no-store'})

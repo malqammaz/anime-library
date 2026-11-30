@@ -1,15 +1,14 @@
 begin;
 
 create table if not exists public.animes (
-  id text primary key,
-  position integer not null,
+  id bigint generated always as identity primary key,
   title text,
   source_url text,
   image_url text,
   details jsonb not null default '{}'
 );
 create table if not exists public.episodes (
-  anime_id text not null references public.animes(id) on delete cascade,
+  anime_id bigint not null references public.animes(id) on delete cascade,
   number text not null,
   position integer not null,
   title text,
@@ -41,14 +40,14 @@ as $$
     'anime', coalesce((
       select jsonb_agg(
         a.details || jsonb_strip_nulls(jsonb_build_object(
-          'title', a.title, 'animeUrl', a.source_url, 'image', a.image_url
+          'catalogId', a.id, 'title', a.title, 'animeUrl', a.source_url, 'image', a.image_url
         )) || jsonb_build_object('episodes', coalesce((
           select jsonb_agg(e.details || jsonb_strip_nulls(jsonb_build_object(
             'title', e.title, 'links', e.links
           )) order by e.position)
           from public.episodes e where e.anime_id = a.id
         ), '[]'::jsonb))
-        order by a.position
+        order by a.id
       ) from public.animes a
     ), '[]'::jsonb)
   ))
@@ -63,9 +62,9 @@ declare
   next_revision bigint;
   anime_item record;
   episode_item record;
-  anime_key text;
+  anime_id_value bigint;
   episode_number text;
-  anime_keys text[] := '{}';
+  processed_anime_ids bigint[] := '{}';
   episode_numbers text[];
 begin
   if jsonb_typeof(document->'anime') is distinct from 'array' then
@@ -77,18 +76,25 @@ begin
     returning revision into next_revision;
   if not found then return null; end if;
 
-  for anime_item in select value, ordinality from jsonb_array_elements(document->'anime') with ordinality loop
-    anime_key := coalesce('url:' || nullif(anime_item.value->>'animeUrl', ''),
-      'title:' || nullif(coalesce(anime_item.value->>'title', anime_item.value->>'name'), ''));
-    if anime_key is null or anime_key = any(anime_keys) then
-      raise invalid_parameter_value using message = 'Missing or duplicate anime identifier';
+  for anime_item in select value from jsonb_array_elements(document->'anime') loop
+    if anime_item.value ? 'catalogId' then
+      select id into strict anime_id_value from public.animes
+        where id = (anime_item.value->>'catalogId')::bigint;
+      update public.animes
+        set title = anime_item.value->>'title', source_url = anime_item.value->>'animeUrl',
+          image_url = anime_item.value->>'image',
+          details = anime_item.value - array['catalogId', 'episodes', 'title', 'animeUrl', 'image']
+        where id = anime_id_value;
+    else
+      insert into public.animes (title, source_url, image_url, details)
+      values (anime_item.value->>'title', anime_item.value->>'animeUrl', anime_item.value->>'image',
+        anime_item.value - array['episodes', 'title', 'animeUrl', 'image'])
+      returning id into anime_id_value;
     end if;
-    anime_keys := array_append(anime_keys, anime_key);
-    insert into public.animes (id, position, title, source_url, image_url, details)
-    values (anime_key, anime_item.ordinality, anime_item.value->>'title', anime_item.value->>'animeUrl',
-      anime_item.value->>'image', anime_item.value - array['episodes', 'title', 'animeUrl', 'image'])
-    on conflict (id) do update set position = excluded.position, title = excluded.title,
-      source_url = excluded.source_url, image_url = excluded.image_url, details = excluded.details;
+    if anime_id_value = any(processed_anime_ids) then
+      raise invalid_parameter_value using message = 'Duplicate anime identifier';
+    end if;
+    processed_anime_ids := array_append(processed_anime_ids, anime_id_value);
 
     episode_numbers := '{}';
     for episode_item in select value, ordinality from jsonb_array_elements(
@@ -100,14 +106,14 @@ begin
       end if;
       episode_numbers := array_append(episode_numbers, episode_number);
       insert into public.episodes (anime_id, number, position, title, links, details)
-      values (anime_key, episode_number, episode_item.ordinality, episode_item.value->>'title',
+      values (anime_id_value, episode_number, episode_item.ordinality, episode_item.value->>'title',
         episode_item.value->'links', episode_item.value - array['title', 'links'])
       on conflict (anime_id, number) do update set position = excluded.position,
         title = excluded.title, links = excluded.links, details = excluded.details;
     end loop;
-    delete from public.episodes where anime_id = anime_key and not (number = any(episode_numbers));
+    delete from public.episodes where anime_id = anime_id_value and not (number = any(episode_numbers));
   end loop;
-  delete from public.animes where not (id = any(anime_keys));
+  delete from public.animes where not (id = any(processed_anime_ids));
   return next_revision;
 end;
 $$;

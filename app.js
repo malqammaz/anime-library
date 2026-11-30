@@ -1,5 +1,5 @@
 import {createCatalogDatabase} from './catalog-database.js';
-import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-latest';
+import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-anime-links';
 import {createWatchHistory, episodeKey} from './watch-history.js';
 
 (() => {

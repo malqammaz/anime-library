@@ -10,6 +10,9 @@ main { max-width: 1120px; margin: auto; padding: 32px 20px; }
 h1 { font-size: clamp(24px, 5vw, 36px); }
 ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 14px; padding: 0; list-style: none; }
 li { background: white; border: 1px solid #e5e9f0; border-radius: 14px; overflow: hidden; }
+.anime-link { display: block; color: inherit; text-decoration: none; }
+.anime-link:hover strong { text-decoration: underline; }
+.anime-link:focus-visible { outline: 3px solid #4259d5; outline-offset: -3px; }
 .cover { position: relative; aspect-ratio: 3 / 4; display: grid; place-items: center; background: #f0f3ff; color: #4259d5; font-size: 30px; }
 img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .details { padding: 12px; overflow-wrap: anywhere; }
@@ -25,7 +28,7 @@ img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover
 <script type="module">
 const endpoint = new URL('/rest/v1/episodes', 'https://kkeccyhbpwevqfxpvuek.supabase.co');
 endpoint.search = new URLSearchParams({
-  select: 'number,added_at,animes(title,image_url)',
+  select: 'anime_id,number,added_at,animes(title,image_url)',
   added_at: 'not.is.null',
   order: 'added_at.desc,anime_id.desc,position.desc,number.desc',
   limit: '5',
@@ -65,7 +68,11 @@ try {
     const number = document.createElement('p');
     number.textContent = 'الحلقة ' + episode.number;
     details.append(title, number);
-    item.append(cover, details);
+    const animeLink = document.createElement('a');
+    animeLink.className = 'anime-link';
+    animeLink.href = './index.html#anime-id/' + encodeURIComponent(String(episode.anime_id));
+    animeLink.append(cover, details);
+    item.append(animeLink);
     list.append(item);
   }
   status.hidden = episodes.length > 0;

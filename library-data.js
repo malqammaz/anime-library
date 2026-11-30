@@ -35,6 +35,7 @@ function normalizeAnime(anime, index) {
     throw new Error(`قائمة الحلقات غير صحيحة في العنصر ${index + 1}.`);
   }
   return {
+    ...(anime.catalogId != null && {catalogId: String(anime.catalogId)}),
     title: String(anime.title || anime.name || `أنمي ${index + 1}`),
     animeUrl: safeUrl(anime.animeUrl),
     image: safeUrl(anime.image || anime.poster || ''),
@@ -49,6 +50,11 @@ export function normalizeLibrary(data) {
 }
 
 export function parseLibraryRoute(hash, library) {
+  const byId = hash.match(/^#anime-id\/([1-9]\d*)$/);
+  if (byId) {
+    const ai = library.anime.findIndex(anime => anime.catalogId === byId[1]);
+    return ai === -1 ? {} : {ai, ei: undefined};
+  }
   const match = hash.match(/^#anime\/(\d+)(?:\/episode\/(\d+))?$/);
   if (!match) return {};
   const ai = Number(match[1]);

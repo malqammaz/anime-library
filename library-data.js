@@ -24,6 +24,7 @@ function normalizeEpisode(episode, index) {
   const number = episode.number ?? index + 1;
   return {
     number,
+    ...(Number.isSafeInteger(episode.addedOrder) && episode.addedOrder > 0 && {addedOrder: episode.addedOrder}),
     title: String(episode.title || `الحلقة ${number}`),
     links: episode.links.map(normalizeLink),
   };

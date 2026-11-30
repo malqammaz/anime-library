@@ -1,5 +1,5 @@
 import {createCatalogDatabase} from './catalog-database.js';
-import {normalizeLibrary, parseLibraryRoute} from './library-data.js';
+import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-latest';
 import {createWatchHistory, episodeKey} from './watch-history.js';
 
 (() => {
@@ -47,8 +47,55 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   const route = () => parseLibraryRoute(location.hash, library);
 
   function crumb(text,href) { const el=document.createElement(href === undefined?'span':'a');el.textContent=text;if(href!==undefined)el.href=href;$('breadcrumbs').append(el); }
+  function renderLatestEpisodes(isHome) {
+    const section = $('latest-episodes');
+    const items = $('latest-episode-items');
+    if (!isHome) {
+      section.hidden = true;
+      return;
+    }
+
+    const latest = library.anime.flatMap((anime, animeIndex) => anime.episodes
+      .map((episode, episodeIndex) => ({anime, animeIndex, episode, episodeIndex}))
+      .filter(({episode}) => episode.addedOrder))
+      .sort((first, second) => second.episode.addedOrder - first.episode.addedOrder)
+      .slice(0, 5);
+
+    section.hidden = latest.length === 0;
+    items.replaceChildren();
+    for (const {anime, animeIndex, episode, episodeIndex} of latest) {
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = `#anime/${animeIndex}/episode/${episodeIndex}`;
+
+      const artwork = document.createElement('span');
+      artwork.className = 'latest-episode-artwork';
+      artwork.setAttribute('aria-hidden', 'true');
+      artwork.textContent = '▤';
+      if (anime.image) {
+        const image = document.createElement('img');
+        image.alt = '';
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.addEventListener('error', () => image.remove());
+        image.src = anime.image;
+        artwork.append(image);
+      }
+
+      const title = document.createElement('strong');
+      title.textContent = anime.title;
+      const number = document.createElement('span');
+      number.className = 'meta';
+      number.textContent = `الحلقة ${episode.number}`;
+      link.append(artwork, title, number);
+      item.append(link);
+      items.append(item);
+    }
+  }
+
   function render() {
     const {ai,ei}=route(),a=library.anime[ai],e=a?.episodes[ei];
+    renderLatestEpisodes(ai === undefined);
     $('title').textContent=e?.title || a?.title || 'مكتبة الأنمي';
     $('subtitle').textContent=e?'اختَر السيرفر لفتح رابط الحلقة.':a?'كل الحلقات، مرتّبة في مجلد واحد.':'تصفّح الأنميات، افتح الحلقات، واختَر رابط المشاهدة.';
     $('search').placeholder=e?'ابحث عن سيرفر أو جودة…':a?'ابحث عن حلقة…':'ابحث عن أنمي…';

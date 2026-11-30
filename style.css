@@ -6,3 +6,46 @@
 .player-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .player-header h2{font-size:18px;margin:0;overflow-wrap:anywhere}
 #video-frame{display:block;width:100%;aspect-ratio:16 / 9;max-height:calc(100dvh - 112px);border:0;border-radius:10px;background:#000}
+
+.latest-episodes { margin-bottom: 26px; }
+.latest-episodes h2 { margin: 0 0 14px; font-size: 20px; }
+.latest-episode-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.latest-episode-items a {
+  display: grid;
+  gap: 5px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.latest-episode-items a:hover { border-color: var(--accent); }
+.latest-episode-artwork {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 26px;
+}
+.latest-episode-artwork img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}

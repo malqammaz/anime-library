@@ -16,6 +16,9 @@ export function createWatchHistory(getStorage) {
   }
 
   return {
+    replace(keys) {
+      watched = new Set(keys);
+    },
     has: key => watched.has(key),
     hasWatchedAnime: anime => anime.episodes.length > 0 &&
       anime.episodes.every(episode => watched.has(episodeKey(anime, episode))),

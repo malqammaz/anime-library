@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {parseHTML} from 'linkedom';
 import {normalizeLibrary, parseLibraryRoute} from '../library-data.js';
 import {createWatchHistory, episodeKey} from '../watch-history.js';
+import {createSharedWatchHistory, pairingStorageKey} from '../shared-watch-history.js';
 const html=await readFile(new URL('../index.html',import.meta.url),'utf8');
 const source=(await readFile(new URL('../app.js',import.meta.url),'utf8')).replace(/^import[^\n]+\n/gm,'');
 const anime={title:'Test',animeUrl:'https://yalanime.com/anime/test/',episodes:[]};
@@ -20,7 +21,7 @@ async function setup({remove=async()=>({library:{anime:[next]}}),hash='#anime/0'
   const location={hash,protocol:'https:'};
   const calls=[];
   runInNewContext(source,{document,window,location,URL,console,
-    normalizeLibrary,parseLibraryRoute,createWatchHistory,episodeKey,
+    normalizeLibrary,parseLibraryRoute,createWatchHistory,episodeKey,createSharedWatchHistory,pairingStorageKey,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
     fetch:async()=>({ok:true,json:async()=>fresh}),
     deleteAnimeFromRepository:async data=>{calls.push(data);return remove(data);},

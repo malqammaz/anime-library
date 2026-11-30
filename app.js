@@ -1,4 +1,4 @@
-import {deleteAnimeFromRepository} from './github-library.js';
+import {createCatalogDatabase} from './catalog-database.js';
 import {normalizeLibrary, parseLibraryRoute} from './library-data.js';
 import {createWatchHistory, episodeKey} from './watch-history.js';
 
@@ -13,10 +13,6 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     { number: 3, title: 'الحلقة 3', links: [{label:'Dood',quality:'FHD',url:'https://dood.to/e/ojsvdvetmz5u'},{label:'Uqload',quality:'FHD',url:'https://uqload.vc/embed-mqgjo0ipz3nm.html'}] }
   ] }] };
   let library = location.protocol === 'file:' ? sample : {anime: []};
-  let libraryVersion = 0;
-  let managementToken = '';
-  let pendingDelete = null;
-  let deleting = false;
   let listView = false;
   try { listView = localStorage.getItem('anime-library-list-view') === 'true'; } catch {}
   try { const stored = localStorage.getItem(KEY); if (stored) library=normalizeLibrary(JSON.parse(stored)); } catch {}
@@ -80,7 +76,6 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     $('count').textContent=ai===undefined?`${filtered.length} أنمي`:'';$('items').replaceChildren();
     $('items').className='grid'+(e?' links':a?' episodes':listView?' list':'');
     $('view').hidden=ai!==undefined;
-    $('anime-actions').hidden = ai === undefined || ei !== undefined;
     $('view').textContent=listView?'عرض بطاقات':'عرض قائمة';
     $('view').setAttribute('aria-pressed',String(listView));
     for(const item of filtered){
@@ -120,68 +115,6 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   }
   $('close-player').addEventListener('click', () => $('video-dialog').close());
   $('video-dialog').addEventListener('close', () => $('video-frame').removeAttribute('src'));
-  function closeDelete() {
-    if (deleting) return;
-    $('delete-token').value = '';
-    pendingDelete = null;
-    $('delete-dialog').close();
-  }
-  $('delete-anime').addEventListener('click', () => {
-    const {ai,ei} = route();
-    if (ai === undefined || ei !== undefined) return;
-    pendingDelete = {...library.anime[ai]};
-    $('delete-name').textContent = pendingDelete.title;
-    $('delete-error').hidden = true;
-    $('delete-token').value = '';
-    $('delete-token-label').hidden = Boolean(managementToken);
-    $('delete-token-help').hidden = Boolean(managementToken);
-    $('delete-dialog').showModal();
-    (managementToken ? $('cancel-delete') : $('delete-token')).focus();
-  });
-  $('cancel-delete').addEventListener('click', closeDelete);
-  $('delete-dialog').addEventListener('cancel', event => { event.preventDefault(); closeDelete(); });
-  $('delete-form').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (deleting || !pendingDelete) return;
-    let token = managementToken || $('delete-token').value.trim();
-    if (!token) {
-      $('delete-error').textContent = 'أدخل GitHub token للحفظ في المكتبة.';
-      $('delete-error').hidden = false;
-      $('delete-token').focus();
-      return;
-    }
-    deleting = true;
-    $('delete-token').value = '';
-    $('delete-error').hidden = true;
-    $('confirm-delete').disabled = $('cancel-delete').disabled = true;
-    $('confirm-delete').textContent = 'جارٍ الحذف…';
-    try {
-      const result = await deleteAnimeFromRepository({anime: pendingDelete, token});
-      managementToken = token;
-      library = normalizeLibrary(result.library);
-      libraryVersion++;
-      try { localStorage.setItem(KEY, JSON.stringify(library)); } catch {}
-      deleting = false;
-      closeDelete();
-      location.hash = '';
-      $('search').value = '';
-      render();
-      notify(result.alreadyDeleted ? 'الأنمي محذوف بالفعل. تم تحديث المكتبة.' : 'تم حذف الأنمي من المكتبة على GitHub.');
-      $('title').tabIndex = -1;
-      $('title').focus();
-    } catch (error) {
-      managementToken = '';
-      $('delete-token-label').hidden = false;
-      $('delete-token-help').hidden = false;
-      $('delete-error').textContent = error.name === 'TimeoutError' ? 'انتهت مهلة الاتصال. أعد المحاولة للتحقق من نتيجة الحذف.' : error.message;
-      $('delete-error').hidden = false;
-    } finally {
-      token = '';
-      deleting = false;
-      $('confirm-delete').disabled = $('cancel-delete').disabled = false;
-      $('confirm-delete').textContent = 'حذف من المكتبة';
-    }
-  });
   $('search').addEventListener('input',render);
   $('sort').addEventListener('change',render);
   $('view').addEventListener('click',()=>{listView=!listView;try{localStorage.setItem('anime-library-list-view',String(listView));}catch{}render();});
@@ -193,23 +126,12 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   render();
   void syncWatchHistory();
   window.addEventListener('focus', () => void syncWatchHistory());
-  if(location.protocol!=='file:') {
-    const version = libraryVersion;
-    const loadCatalog = async url => {
-      const response = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(8000)});
-      if (!response.ok) throw new Error('Catalog HTTP ' + response.status);
-      return normalizeLibrary(await response.json());
-    };
-    loadCatalog(`https://raw.githubusercontent.com/malqammaz/anime-library/main/library.json?v=${Date.now()}`)
-      .catch(() => loadCatalog('./library.json'))
-      .then(data => {
-        if (version !== libraryVersion) return;
-        library = data;
-        try { localStorage.setItem(KEY, JSON.stringify(library)); } catch {}
-        render();
-      })
-      .catch(() => {
-        if (version === libraryVersion) notify('تعذر تحميل المكتبة. تحقق من الاتصال وأعد تحميل الصفحة.');
-      });
+  if (location.protocol !== 'file:') {
+    createCatalogDatabase().load().then(record => {
+      if (!record) throw new Error('Catalog has not been initialized.');
+      library = normalizeLibrary(record.document);
+      try { localStorage.setItem(KEY, JSON.stringify(library)); } catch {}
+      render();
+    }).catch(() => notify('تعذّر تحميل أحدث نسخة من المكتبة من قاعدة البيانات.'));
   }
 })();

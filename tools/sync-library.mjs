@@ -3,10 +3,10 @@ import {pathToFileURL} from 'node:url';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './library-merge.mjs';
 import {prepareVideos, releaseStorage} from './video-mirror.mjs';
+import {workflowCatalogRequest, workflowDatabase} from './catalog-database.mjs';
 
 const SITE = 'https://yalanime.com';
 const REPOSITORY = 'malqammaz/anime-library';
-const API = `https://api.github.com/repos/${REPOSITORY}/contents/library.json`;
 const deadlineMarker = 'const deadline = Date.now() + 10 * 60 * 1000;';
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
 const allowedPage = raw => {
@@ -62,20 +62,6 @@ export async function collectShow(show, {source, deadline, fetchHtml = fetchPage
   return {...result, title, animeUrl: base.href, originalUrl: show.animeUrl};
 }
 
-async function apiRequest(token, method = 'GET', body) {
-  const response = await fetch(API + (method === 'GET' ? '?ref=main' : ''), {
-    method, redirect: 'error', signal: AbortSignal.timeout(30000),
-    headers: {Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json'},
-    ...(body ? {body: JSON.stringify(body)} : {}),
-  });
-  if (!response.ok) {
-    const error = new Error(`GitHub HTTP ${response.status}`);
-    error.status = response.status;
-    throw error;
-  }
-  return response.json();
-}
 function decodeLibrary(file) {
   if (file.encoding !== 'base64' || !file.content || !file.sha) throw new Error('Could not read library.json');
   const library = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
@@ -108,8 +94,7 @@ export async function main() {
   const limit = limitArg ? Number(limitArg.split('=')[1]) : Infinity;
   if (!(limit > 0)) throw new Error('Invalid --limit');
   const token = process.env.GITHUB_TOKEN;
-  if (!dryRun && !token) throw new Error('GITHUB_TOKEN is required; use --dry-run to test locally');
-  const request = (method, body) => apiRequest(token, method, body);
+  const request = dryRun ? null : workflowCatalogRequest(workflowDatabase());
   const library = dryRun ? JSON.parse(await readFile('library.json', 'utf8')) : decodeLibrary(await request('GET'));
   if (!Array.isArray(library.anime)) throw new Error('Invalid anime list');
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
@@ -152,7 +137,7 @@ export async function main() {
       failures.push({error: `Video mirror failed: ${error.message}`});
     }
   }
-  if (videos) console.log('[Video mirror] Saving video links to library.json');
+  if (videos) console.log('[Video mirror] Saving video links to Supabase');
   const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, request, videos?.apply);
   await videos?.prune();
   if (videos) console.log(`[Video mirror] Finished with ${videos.linkedCount} video links`);

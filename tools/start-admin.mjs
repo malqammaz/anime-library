@@ -6,7 +6,6 @@ if (Number(process.versions.node.split('.')[0]) < 22) {
   process.exit(1);
 }
 
-process.env.GITHUB_CLIENT_ID ||= 'Iv23liIMbkk4wJR8sLR7';
 process.env.PORT ||= '0';
 const {server} = await import('./admin-server.mjs');
 

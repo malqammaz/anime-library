@@ -1,8 +1,8 @@
-import {api} from './admin-api.js';
+import {createCatalogDatabase} from './catalog-database.js';
 import {renderCatalog} from './admin-view.js';
 
 const el = id => document.getElementById(id);
-let sha, original, library, pendingUrl;
+let revision, original, library, pendingUrl, adminDatabase;
 let editorBusy = false;
 const serialize = () => JSON.stringify(library, null, 2) + '\n';
 const dirty = () => original !== undefined && serialize() !== original;
@@ -23,8 +23,8 @@ function animeUrl(value) {
 function render() {
   renderCatalog(el('catalog'), library.anime, el('search').value, {
     busy: editorBusy,
-    onRemoveEpisode: sha ? removeEpisode : undefined,
-    onRemoveShow: sha ? removeShow : undefined,
+    onRemoveEpisode: adminDatabase ? removeEpisode : undefined,
+    onRemoveShow: adminDatabase ? removeShow : undefined,
   });
 }
 
@@ -41,21 +41,24 @@ function removeShow(show) {
 function updateDraft() {
   render();
   el('save').disabled = !dirty();
-  message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة على GitHub.' : 'لا توجد تعديلات للحفظ.');
+  message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة.' : 'لا توجد تعديلات للحفظ.');
 }
 async function load() {
-  const file = await api('library');
-  library = JSON.parse(file.content);
+  const client = adminDatabase;
+  const record = await (client || createCatalogDatabase()).load();
+  if (client !== adminDatabase) return;
+  if (!record) throw new Error('لم تُنقل بيانات المكتبة إلى قاعدة البيانات بعد.');
+  library = record.document;
   original = serialize();
-  sha = file.sha;
+  revision = record.revision;
   render();
   el('save').disabled = true;
   el('editor').hidden = false;
-  el('auth').hidden = true;
-  el('logout').hidden = false;
-  el('reload').hidden = false;
-  message('تم تحميل أحدث نسخة من main.');
-  if (pendingUrl) {
+  el('auth').hidden = Boolean(adminDatabase);
+  el('logout').hidden = !adminDatabase;
+  el('reload').hidden = !adminDatabase;
+  message(adminDatabase ? 'تم تحميل أحدث نسخة من المكتبة.' : 'سجّل الدخول لحفظ التعديلات.');
+  if (pendingUrl && adminDatabase) {
     const url = pendingUrl;
     pendingUrl = undefined;
     addToDraft(url);
@@ -64,16 +67,14 @@ async function load() {
 function action(id, run) {
   el(id).onclick = async () => {
     const buttons = Array.from(document.querySelectorAll('button:not(:disabled)'));
-    const lockEditor = id !== 'login';
-    editorBusy = lockEditor;
-    const locked = lockEditor ? buttons : [el('login')];
-    locked.forEach(button => { button.disabled = true; });
-    el('anime-url').readOnly = lockEditor;
-    el('add-form').inert = lockEditor;
+    editorBusy = true;
+    buttons.forEach(button => { button.disabled = true; });
+    el('anime-url').readOnly = true;
+    el('add-form').inert = true;
     try { await run(); } catch (e) { message(e.message); }
     finally {
       editorBusy = false;
-      locked.forEach(button => { button.disabled = false; });
+      buttons.forEach(button => { button.disabled = false; });
       el('anime-url').readOnly = false;
       el('add-form').inert = false;
       el('save').disabled = !dirty();
@@ -81,36 +82,36 @@ function action(id, run) {
     }
   };
 }
-action('login', async () => {
-  const device = await api('login', {});
-  el('code').textContent = device.code;
-  el('device').hidden = false;
-  message('بانتظار موافقتك في GitHub…');
-  let delay = device.interval;
+el('login-form').onsubmit = async event => {
+  event.preventDefault();
+  const password = el('admin-password');
+  el('login').disabled = true;
   try {
-    while (true) {
-      await new Promise(resolve => setTimeout(resolve, delay * 1000));
-      const result = await api('poll', {});
-      if (result.ready) break;
-      delay = result.wait;
-    }
+    const session = await createCatalogDatabase().signIn(el('admin-email').value.trim(), password.value);
+    const client = createCatalogDatabase({token: session.access_token});
+    if (!await client.isAdmin()) throw new Error('هذا الحساب لا يملك صلاحية الإدارة.');
+    adminDatabase = client;
     await load();
-  } finally { el('device').hidden = true; }
-});
+  } catch (error) {
+    adminDatabase = undefined;
+    message(error.status === 400 ? 'تحقق من البريد الإلكتروني وكلمة المرور.' : error.message);
+  } finally {
+    el('login').disabled = false;
+    password.value = '';
+  }
+};
 action('save', async () => {
-  if (!confirm('حفظ التعديلات في library.json على فرع main؟')) return;
+  if (!confirm('حفظ التعديلات في قاعدة بيانات المكتبة؟')) return;
   const content = serialize();
-  const result = await api('library', {sha, content});
-  sha = result.sha;
+  revision = await adminDatabase.save(JSON.parse(content), revision);
   original = content;
-  message('تم حفظ التعديلات على GitHub.');
+  message('تم حفظ التعديلات في قاعدة البيانات.');
 });
 action('reload', async () => {
   if (!dirty() || confirm('تجاهل التعديلات المحلية وتحميل آخر نسخة؟')) await load();
 });
 action('logout', async () => {
   if (dirty() && !confirm('تسجيل الخروج وتجاهل التعديلات المحلية؟')) return;
-  await api('logout', {});
   original = undefined;
   location.reload();
 });
@@ -126,7 +127,7 @@ el('add-form').onsubmit = event => {
   event.preventDefault();
   const url = animeUrl(el('anime-url').value.trim());
   if (!url) return message('أدخل رابط صفحة أنمي من Yalanime، ويجب أن يبدأ بـ https://.');
-  if (!sha) {
+  if (!adminDatabase) {
     pendingUrl = url;
     return message('تم تجهيز الرابط. سجّل الدخول لإضافته إلى مسودة المكتبة.');
   }
@@ -135,19 +136,4 @@ el('add-form').onsubmit = event => {
 window.addEventListener('beforeunload', event => {
   if (dirty()) { event.preventDefault(); event.returnValue = ''; }
 });
-load().catch(async error => {
-  try {
-    const response = await fetch('/library.json');
-    if (!response.ok) throw new Error();
-    const snapshot = await response.json();
-    if (sha) return;
-    library = snapshot;
-    render();
-    el('editor').hidden = false;
-    el('logout').hidden = true;
-    el('reload').hidden = true;
-    message(error.status === 401 ? 'تُعرض نسخة المكتبة المحلية. سجّل الدخول لحفظ التعديلات على GitHub.' : error.message);
-  } catch {
-    if (error.status !== 401) message(error.message);
-  }
-});
+load().catch(error => { if (!adminDatabase) message(error.message); });

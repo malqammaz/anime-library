@@ -10,17 +10,18 @@
 <body>
   <main>
     <header>
-      <span dir="ltr">anime-library / main</span>
+      <span dir="ltr">Supabase</span>
       <h1>إدارة مكتبة الأنمي</h1>
-      <code dir="ltr">library.json</code>
     </header>
 
     <section id="auth">
-      <button id="login" type="button">تسجيل الدخول عبر GitHub</button>
-      <div id="device" hidden>
-        <p>افتح GitHub وأدخل الرمز <output id="code" dir="ltr"></output></p>
-        <a href="https://github.com/login/device" target="_blank" rel="noopener noreferrer">فتح صفحة التفويض ↗</a>
-      </div>
+      <form id="login-form" class="add-form">
+        <label for="admin-email">البريد الإلكتروني</label>
+        <input id="admin-email" type="email" autocomplete="username" dir="ltr" required>
+        <label for="admin-password">كلمة مرور الإدارة</label>
+        <input id="admin-password" type="password" autocomplete="current-password" required>
+        <button id="login" type="submit">تسجيل الدخول</button>
+      </form>
     </section>
 
     <section id="editor" hidden>
@@ -35,7 +36,7 @@
       </form>
       <div id="catalog"></div>
       <div class="toolbar">
-        <button id="save" type="button" disabled>حفظ على GitHub</button>
+        <button id="save" type="button" disabled>حفظ المكتبة</button>
         <button id="reload" type="button" class="secondary">إعادة تحميل</button>
         <button id="logout" type="button" class="secondary">تسجيل الخروج</button>
       </div>

@@ -12,6 +12,7 @@ on:
       - 'tools/**'
       - 'package.json'
       - 'package-lock.json'
+      - 'catalog-database.js'
 
 permissions:
   contents: write
@@ -22,6 +23,7 @@ concurrency:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:
@@ -38,7 +40,10 @@ jobs:
         if: vars.ENABLE_VIDEO_MIRROR == 'true'
         run: sudo apt-get update && sudo apt-get install -y megatools
       - name: Collect episodes and save library changes
-        run: npm run sync
+        run: |
+          node tools/seed-catalog.mjs
+          npm run sync
         env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENABLE_VIDEO_MIRROR: ${{ vars.ENABLE_VIDEO_MIRROR }}

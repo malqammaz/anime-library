@@ -8,39 +8,35 @@ function safeUrl(value) {
 }
 
 function normalizeLink(link) {
-  if (!link || typeof link !== 'object') throw new Error('Invalid viewing link.');
+  if (!link || typeof link !== 'object') throw new Error('صيغة رابط غير صحيحة.');
   const url = safeUrl(link.url);
-  if (!url) throw new Error('Viewing links must use HTTP or HTTPS.');
-  const label = String(link.label || new URL(url).hostname);
+  if (!url) throw new Error('يوجد رابط غير صالح؛ استخدم http أو https.');
   return {
     url,
-    label: label === 'تحميل من GitHub' ? 'Download from GitHub' : label,
+    label: String(link.label || new URL(url).hostname),
     quality: String(link.quality || ''),
     type: String(link.type || ''),
   };
 }
 
 function normalizeEpisode(episode, index) {
-  if (!episode || !Array.isArray(episode.links)) throw new Error(`Invalid links for episode ${index + 1}.`);
+  if (!episode || !Array.isArray(episode.links)) throw new Error(`روابط الحلقة ${index + 1} غير صحيحة.`);
   const number = episode.number ?? index + 1;
-  const title = String(episode.title || '').trim();
-  // Older catalog records include generated labels alongside custom titles.
-  const defaultTitle = !title || /^مشاهدة(?: الحلقة)?$/.test(title) || title === `الحلقة ${number}`;
   return {
     number,
     ...(Number.isSafeInteger(episode.addedOrder) && episode.addedOrder > 0 && {addedOrder: episode.addedOrder}),
-    title: defaultTitle ? `Episode ${number}` : title,
+    title: String(episode.title || `الحلقة ${number}`),
     links: episode.links.map(normalizeLink),
   };
 }
 
 function normalizeAnime(anime, index) {
   if (!anime || (anime.episodes !== undefined && !Array.isArray(anime.episodes))) {
-    throw new Error(`Invalid episode list for anime ${index + 1}.`);
+    throw new Error(`قائمة الحلقات غير صحيحة في العنصر ${index + 1}.`);
   }
   return {
     ...(anime.catalogId != null && {catalogId: String(anime.catalogId)}),
-    title: String(anime.title || anime.name || `Anime ${index + 1}`),
+    title: String(anime.title || anime.name || `أنمي ${index + 1}`),
     animeUrl: safeUrl(anime.animeUrl),
     image: safeUrl(anime.image || anime.poster || ''),
     episodes: (anime.episodes || []).map(normalizeEpisode),
@@ -50,7 +46,7 @@ function normalizeAnime(anime, index) {
 export function normalizeLibrary(data) {
   if (Array.isArray(data?.anime)) return {anime: data.anime.map(normalizeAnime)};
   if (Array.isArray(data?.episodes)) return {anime: [normalizeAnime(data, 0)]};
-  throw new Error('The catalog must contain an anime or episodes array.');
+  throw new Error('الملف يجب أن يحتوي anime أو episodes.');
 }
 
 export function parseLibraryRoute(hash, library) {

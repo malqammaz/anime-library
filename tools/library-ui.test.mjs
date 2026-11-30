@@ -56,14 +56,3 @@ test('latest episode links resolve by anime ID and episode number',()=>{
   assert.deepEqual(parseLibraryRoute('#anime-id/9/episode/99',library),{ai:1,ei:undefined});
   assert.deepEqual(parseLibraryRoute('#anime-id/9',library),{ai:1,ei:undefined});
 });
-
-test('normalizes generated Arabic labels while preserving custom titles',()=>{
-  const library=normalizeLibrary({anime:[{...anime,episodes:[
-    {number:2,title:'الحلقة 2',links:[{url:'https://github.com/example',label:'تحميل من GitHub'}]},
-    {number:3,title:'A custom title',links:[]},
-  ]}]});
-  const [generated,custom]=library.anime[0].episodes;
-  assert.equal(generated.title,'Episode 2');
-  assert.equal(generated.links[0].label,'Download from GitHub');
-  assert.equal(custom.title,'A custom title');
-});

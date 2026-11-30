@@ -1,50 +1,50 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anime Library</title>
-  <link rel="stylesheet" href="style.css?v=20261130-en">
+  <title>مكتبتي · الأنمي</title>
+  <link rel="stylesheet" href="style.css?v=20261130-rtl">
 </head>
 <body>
-  <a id="skip-content" class="skip-link" href="#main">Skip to content</a>
+  <a id="skip-content" class="skip-link" href="#main">انتقل إلى المحتوى</a>
   <div class="shell">
     <header class="site-header">
-      <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">▷</span>Anime Library</a>
-      <nav class="site-nav" aria-label="Main navigation">
-        <a href="./index.html" aria-current="page">Library</a>
-        <a href="./latest-episodes.html">Latest episodes</a>
+      <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">▷</span>مكتبتي</a>
+      <nav class="site-nav" aria-label="التنقل الرئيسي">
+        <a href="./index.html" aria-current="page">المكتبة</a>
+        <a href="./latest-episodes.html">أحدث الحلقات</a>
       </nav>
     </header>
 
     <main id="main" tabindex="-1">
-      <nav id="breadcrumbs" aria-label="Breadcrumb" hidden></nav>
+      <nav id="breadcrumbs" aria-label="مسار التنقل" hidden></nav>
       <div class="intro">
         <div>
-          <h1 id="title" tabindex="-1">Anime Library</h1>
-          <p id="subtitle">Browse the catalog and find episodes to watch.</p>
+          <h1 id="title" tabindex="-1">مكتبة الأنمي</h1>
+          <p id="subtitle">ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.</p>
         </div>
-        <div id="stats" class="stats" aria-label="Library statistics" hidden></div>
+        <div id="stats" class="stats" aria-label="إحصائيات المكتبة" hidden></div>
       </div>
 
       <section class="collection" aria-labelledby="collection-heading">
         <div class="section-header">
-          <h2 id="collection-heading">All anime</h2>
+          <h2 id="collection-heading">جميع الأنميات</h2>
           <span id="count" role="status"></span>
         </div>
         <div class="toolbar">
           <label class="search">
             <span aria-hidden="true">⌕</span>
-            <input id="search" type="search" placeholder="Search anime…" aria-label="Search anime">
+            <input id="search" type="search" placeholder="ابحث عن أنمي…" aria-label="ابحث عن أنمي">
           </label>
           <div class="tools">
-            <label class="sort-label">Sort by
+            <label class="sort-label">الترتيب
               <select id="sort">
-                <option value="default">Default</option>
-                <option value="name">Title</option>
+                <option value="default">الافتراضي</option>
+                <option value="name">حسب الاسم</option>
               </select>
             </label>
-            <button id="view" type="button" aria-pressed="false">List view</button>
+            <button id="view" type="button" aria-pressed="false">عرض القائمة</button>
           </div>
         </div>
         <p id="message" role="status" hidden></p>
@@ -53,22 +53,22 @@
 
       <section id="latest-episodes" class="latest-episodes" aria-labelledby="latest-episodes-heading" hidden>
         <div class="section-header">
-          <h2 id="latest-episodes-heading">Latest episodes</h2>
-          <a href="./latest-episodes.html">View all</a>
+          <h2 id="latest-episodes-heading">أحدث الحلقات المضافة</h2>
+          <a href="./latest-episodes.html">صفحة أحدث الحلقات</a>
         </div>
         <ul id="latest-episode-items" class="latest-episode-items"></ul>
       </section>
     </main>
-    <footer id="watch-status" role="status">Loading watch history…</footer>
+    <footer id="watch-status" role="status">جارٍ تحميل سجل المشاهدة…</footer>
   </div>
 
   <dialog id="video-dialog" aria-labelledby="player-heading">
     <div class="player-header">
-      <h2 id="player-heading">Episode player</h2>
-      <button type="button" id="close-player" autofocus>Close</button>
+      <h2 id="player-heading">مشغّل الحلقة</h2>
+      <button type="button" id="close-player" autofocus>إغلاق</button>
     </div>
-    <iframe id="video-frame" title="Episode video player" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    <iframe id="video-frame" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
   </dialog>
-  <script type="module" src="app.js?v=20261130-en"></script>
+  <script type="module" src="app.js?v=20261130-rtl"></script>
 </body>
 </html>

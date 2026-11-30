@@ -13,11 +13,23 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Reset Supabase catalog when enabled
+        id: catalog
+        env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
+        run: node tools/reset-catalog.mjs
+
       - name: Reset library.json
+        if: steps.catalog.outputs.supabase != 'true'
         run: |
           printf '%s\n' '{' '  "anime": []' '}' > library.json
 
       - name: Commit and push reset
+        if: steps.catalog.outputs.supabase != 'true'
         run: |
           if git diff --quiet -- library.json; then
             echo "library.json is already empty."

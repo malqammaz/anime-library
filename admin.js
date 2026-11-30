@@ -1,5 +1,8 @@
+import {browserCatalog, useSupabase} from './supabase-catalog.js';
+
 const el = id => document.getElementById(id);
 let sha, original, library, pendingUrl;
+let adminCatalog;
 let editorBusy = false;
 const serialize = () => JSON.stringify(library, null, 2) + '\n';
 const dirty = () => original !== undefined && serialize() !== original;
@@ -82,7 +85,7 @@ function render() {
 function updateDraft() {
   render();
   el('save').disabled = !dirty();
-  message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة على GitHub.' : 'لا توجد تعديلات للحفظ.');
+  message(dirty() ? 'توجد تعديلات محلية. احفظها لتحديث المكتبة.' : 'لا توجد تعديلات للحفظ.');
 }
 async function api(path, body) {
   const response = await fetch('/api/' + path, body === undefined ? {} : {
@@ -94,18 +97,27 @@ async function api(path, body) {
   return data;
 }
 async function load() {
-  const file = await api('library');
-  library = JSON.parse(file.content);
+  if (useSupabase) {
+    const client = adminCatalog;
+    const row = await (client || browserCatalog()).load();
+    if (client !== adminCatalog) return;
+    library = row.document;
+    sha = adminCatalog ? String(row.revision) : undefined;
+  } else {
+    const file = await api('library');
+    library = JSON.parse(file.content);
+    sha = file.sha;
+  }
   original = serialize();
-  sha = file.sha;
   render();
   el('save').disabled = true;
   el('editor').hidden = false;
   el('auth').hidden = true;
-  el('logout').hidden = false;
-  el('reload').hidden = false;
-  message('تم تحميل أحدث نسخة من main.');
-  if (pendingUrl) {
+  el('supabase-auth').hidden = !useSupabase || Boolean(adminCatalog);
+  el('logout').hidden = !sha;
+  el('reload').hidden = !sha;
+  message(sha ? 'تم تحميل أحدث نسخة من المكتبة.' : 'سجّل الدخول لحفظ التعديلات.');
+  if (pendingUrl && sha) {
     const url = pendingUrl;
     pendingUrl = undefined;
     addToDraft(url);
@@ -148,19 +160,19 @@ action('login', async () => {
   } finally { el('device').hidden = true; }
 });
 action('save', async () => {
-  if (!confirm('حفظ التعديلات في library.json على فرع main؟')) return;
+  if (!confirm('حفظ التعديلات في المكتبة المشتركة؟')) return;
   const content = serialize();
-  const result = await api('library', {sha, content});
-  sha = result.sha;
+  if (useSupabase) sha = String(await adminCatalog.save(JSON.parse(content), Number(sha)));
+  else sha = (await api('library', {sha, content})).sha;
   original = content;
-  message('تم حفظ التعديلات على GitHub.');
+  message('تم حفظ التعديلات في المكتبة.');
 });
 action('reload', async () => {
   if (!dirty() || confirm('تجاهل التعديلات المحلية وتحميل آخر نسخة؟')) await load();
 });
 action('logout', async () => {
   if (dirty() && !confirm('تسجيل الخروج وتجاهل التعديلات المحلية؟')) return;
-  await api('logout', {});
+  if (!useSupabase) await api('logout', {});
   original = undefined;
   location.reload();
 });
@@ -185,7 +197,32 @@ el('add-form').onsubmit = event => {
 window.addEventListener('beforeunload', event => {
   if (dirty()) { event.preventDefault(); event.returnValue = ''; }
 });
+if (useSupabase) {
+  el('auth').hidden = true;
+  el('supabase-auth').hidden = false;
+  el('save').textContent = 'حفظ المكتبة';
+  el('admin-login').onsubmit = async event => {
+    event.preventDefault();
+    const button = el('supabase-login');
+    const password = el('admin-password');
+    button.disabled = true;
+    try {
+      const session = await browserCatalog().signIn(el('admin-email').value.trim(), password.value);
+      const client = browserCatalog(session.access_token);
+      if (!await client.isAdmin()) throw new Error('هذا الحساب لا يملك صلاحية إدارة المكتبة.');
+      adminCatalog = client;
+      await load();
+    } catch (error) {
+      adminCatalog = undefined;
+      message(error.status === 400 ? 'تعذّر تسجيل الدخول. تحقق من البريد وكلمة المرور.' : error.message);
+    } finally {
+      password.value = '';
+      button.disabled = false;
+    }
+  };
+}
 load().catch(async error => {
+  if (useSupabase) return message(error.message);
   try {
     const response = await fetch('/library.json');
     if (!response.ok) throw new Error();

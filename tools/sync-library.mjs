@@ -3,6 +3,8 @@ import {pathToFileURL} from 'node:url';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './library-merge.mjs';
 import {prepareVideos, releaseStorage} from './video-mirror.mjs';
+import {useSupabase} from '../supabase-catalog.js';
+import {catalogRequest, workflowCatalog} from './catalog-storage.mjs';
 
 const SITE = 'https://yalanime.com';
 const REPOSITORY = 'malqammaz/anime-library';
@@ -109,7 +111,9 @@ export async function main() {
   if (!(limit > 0)) throw new Error('Invalid --limit');
   const token = process.env.GITHUB_TOKEN;
   if (!dryRun && !token) throw new Error('GITHUB_TOKEN is required; use --dry-run to test locally');
-  const request = (method, body) => apiRequest(token, method, body);
+  const request = !dryRun && useSupabase
+    ? catalogRequest(workflowCatalog())
+    : (method, body) => apiRequest(token, method, body);
   const library = dryRun ? JSON.parse(await readFile('library.json', 'utf8')) : decodeLibrary(await request('GET'));
   if (!Array.isArray(library.anime)) throw new Error('Invalid anime list');
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
@@ -152,7 +156,7 @@ export async function main() {
       failures.push({error: `Video mirror failed: ${error.message}`});
     }
   }
-  if (videos) console.log('[Video mirror] Saving video links to library.json');
+  if (videos) console.log('[Video mirror] Saving video links to the catalog');
   const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, request, videos?.apply);
   await videos?.prune();
   if (videos) console.log(`[Video mirror] Finished with ${videos.linkedCount} video links`);

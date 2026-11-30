@@ -1,5 +1,5 @@
 import {createCatalogDatabase} from './catalog-database.js';
-import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=20261130-rtl';
+import {normalizeLibrary, parseLibraryRoute} from './library-data.js?v=episode-links';
 import {createWatchHistory, episodeKey} from './watch-history.js';
 
 (() => {
@@ -99,12 +99,13 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   }
 
   function render() {
-    const {ai,ei}=route(),a=library.anime[ai],e=a?.episodes[ei];
-    const isHome = !a;
-    renderLatestEpisodes(ai === undefined);
+    const {ai,ei,missingEpisode}=route(),a=library.anime[ai];
+    const e = missingEpisode ? {title:'الحلقة',links:[]} : a?.episodes[ei];
+    const isHome = !a && !e;
+    renderLatestEpisodes(isHome);
     $('title').textContent=e?.title || a?.title || 'مكتبة الأنمي';
     $('title').dir=a?'auto':'rtl';
-    $('subtitle').textContent=e?'اختر مصدر المشاهدة المناسب.':a?'اختر حلقة لعرض مصادر المشاهدة.':'ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.';
+    $('subtitle').textContent=missingEpisode?'':e?'اختر مصدر المشاهدة المناسب.':a?'اختر حلقة لعرض مصادر المشاهدة.':'ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.';
     $('collection-heading').textContent=e?'مصادر المشاهدة':a?'الحلقات':'جميع الأنميات';
     const searchLabel=e?'ابحث عن سيرفر أو جودة':a?'ابحث عن حلقة':'ابحث عن أنمي';
     $('search').placeholder=searchLabel+'…';
@@ -120,9 +121,9 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     }
     $('breadcrumbs').hidden=isHome;
     $('breadcrumbs').replaceChildren();
-    if(a){
+    if(a || e){
       crumb('المكتبة','#');
-      crumb(a.title,e?`#anime/${ai}`:undefined);
+      if(a) crumb(a.title,e?`#anime/${ai}`:undefined);
       if(e) crumb(e.title);
       $('breadcrumbs').lastElementChild.setAttribute('aria-current','page');
     }
@@ -141,7 +142,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     $('count').textContent=loading?'':`${filtered.length.toLocaleString('ar')} ${e?'مصدر':a?'حلقة':'أنمي'}`;
     $('items').replaceChildren();
     $('items').className='grid'+(e?' links':a?' episodes':listView?' list':'');
-    $('view').hidden=ai!==undefined;
+    $('view').hidden=!isHome;
     $('view').setAttribute('aria-pressed',String(listView));
     for(const item of filtered){
       const card=document.createElement('article');card.className='card';
@@ -189,7 +190,9 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       const empty=document.createElement('div');
       empty.className='empty';
       const summary=document.createElement('p');
-      summary.textContent=loading?'جارٍ تحميل المكتبة…':query?'لا توجد نتائج مطابقة.':e?'لا توجد مصادر مشاهدة لهذه الحلقة.':a?'لا توجد حلقات لهذا الأنمي.':'لا توجد أنميات لعرضها.';
+      summary.textContent=missingEpisode
+        ? catalogLoading?'جارٍ تحميل الحلقة…':'تعذّر العثور على الحلقة.'
+        : loading?'جارٍ تحميل المكتبة…':query?'لا توجد نتائج مطابقة.':e?'لا توجد مصادر مشاهدة لهذه الحلقة.':a?'لا توجد حلقات لهذا الأنمي.':'لا توجد أنميات لعرضها.';
       empty.append(summary);
       if(query && !loading){
         const clear=document.createElement('button');

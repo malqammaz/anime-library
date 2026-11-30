@@ -53,17 +53,17 @@ export function parseLibraryRoute(hash, library) {
   const byId = hash.match(/^#anime-id\/([1-9]\d*)(?:\/episode\/([^/]*))?$/);
   if (byId) {
     const ai = library.anime.findIndex(anime => anime.catalogId === byId[1]);
-    if (ai === -1) return {};
+    if (ai === -1) return byId[2] === undefined ? {} : {missingEpisode:true};
     if (byId[2] === undefined) return {ai, ei: undefined};
 
     let number;
     try {
       number = decodeURIComponent(byId[2]);
     } catch {
-      return {ai, ei: undefined};
+      return {ai, missingEpisode:true};
     }
     const ei = library.anime[ai].episodes.findIndex(episode => String(episode.number) === number);
-    return {ai, ei: ei === -1 ? undefined : ei};
+    return ei === -1 ? {ai, missingEpisode:true} : {ai, ei};
   }
   const match = hash.match(/^#anime\/(\d+)(?:\/episode\/(\d+))?$/);
   if (!match) return {};

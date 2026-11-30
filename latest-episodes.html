@@ -76,7 +76,7 @@ try {
     const episodeLink = document.createElement('a');
     const animeId = encodeURIComponent(String(episode.anime_id));
     const episodeNumber = encodeURIComponent(String(episode.number));
-    episodeLink.href = `./index.html#anime-id/${animeId}/episode/${episodeNumber}`;
+    episodeLink.href = `./index.html?v=episode-links#anime-id/${animeId}/episode/${episodeNumber}`;
     episodeLink.append(cover, details);
     item.append(episodeLink);
     list.append(item);

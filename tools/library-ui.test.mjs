@@ -12,11 +12,11 @@ const source=(await readFile(new URL('../app.js',import.meta.url),'utf8'))
 const anime={title:'Test',animeUrl:'https://yalanime.com/anime/test/',episodes:[]};
 const next={title:'Other',animeUrl:'https://yalanime.com/anime/other/',episodes:[]};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup({loadCatalog=async()=>({document:{anime:[next]}}),
+async function setup({hash='',loadCatalog=async()=>({document:{anime:[next]}}),
   loadWatchModule=async()=>({createSharedWatchHistory:()=>({load:async()=>[]})})}={}){
   const {document,window}=parseHTML(html);
   const storage=new Map([['anime-library-v1',JSON.stringify({anime:[anime]})]]);
-  runInNewContext(source,{document,window,location:{hash:'',protocol:'https:'},URL,
+  runInNewContext(source,{document,window,location:{hash,protocol:'https:'},URL,
     normalizeLibrary,parseLibraryRoute,createWatchHistory,episodeKey,loadWatchModule,
     createCatalogDatabase:()=>({load:loadCatalog}),
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},
@@ -53,6 +53,17 @@ test('latest episode links resolve by anime ID and episode number',()=>{
   ]}]});
   assert.deepEqual(parseLibraryRoute('#anime-id/9/episode/10',library),{ai:1,ei:2});
   assert.deepEqual(parseLibraryRoute('#anime-id/9/episode/Special%20%2F%201',library),{ai:1,ei:1});
-  assert.deepEqual(parseLibraryRoute('#anime-id/9/episode/99',library),{ai:1,ei:undefined});
+  assert.deepEqual(parseLibraryRoute('#anime-id/9/episode/99',library),{ai:1,missingEpisode:true});
   assert.deepEqual(parseLibraryRoute('#anime-id/9',library),{ai:1,ei:undefined});
+});
+
+test('a latest-episode link opens the requested episode after refreshing a stale catalog',async()=>{
+  const document=await setup({
+    hash:'#anime-id/9/episode/10',
+    loadCatalog:async()=>({document:{anime:[{...next,catalogId:9,episodes:[
+      {number:8,links:[]},{number:10,links:[{url:'https://example.com/play',label:'Episode 10 source'}]},
+    ]}]}}),
+  });
+  assert.match(document.getElementById('items').textContent,/Episode 10 source/);
+  assert.equal(document.getElementById('items').className,'grid links');
 });

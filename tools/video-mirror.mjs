@@ -19,7 +19,7 @@ function latestEpisodes(library) {
   for (const show of library.anime) {
     const key = pageKey(show?.animeUrl);
     if (!key) continue;
-    const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, 30);
+    const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, 20);
     for (const episode of latest) {
       const id = createHash('sha256').update(JSON.stringify([key, numberOf(episode.number)])).digest('hex');
       entries.set(`episode-${id}`, {show, episode});
@@ -34,14 +34,29 @@ function megaLink(raw) {
 }
 
 async function downloadMega(url, directory, deadline) {
-  try {
-    await exec('megatools', ['dl', '--no-progress', '--path', directory, url], {
-      env: {PATH: process.env.PATH},
-      timeout: Math.min(5 * 60 * 1000, Math.max(1, deadline - Date.now())),
-      killSignal: 'SIGKILL',
-    });
-  } catch {
-    throw new Error('MEGA download failed or timed out');
+  const args = ['--no-progress', '--path', directory, url];
+  for (const command of ['megatools', 'megadl']) {
+    const timeout = Math.min(5 * 60 * 1000, deadline - Date.now());
+    if (timeout <= 0) throw new Error('Video mirror deadline reached before download');
+    try {
+      await exec(command, command === 'megatools' ? ['dl', ...args] : args, {
+        env: {PATH: process.env.PATH}, timeout, killSignal: 'SIGKILL',
+      });
+      break;
+    } catch (error) {
+      if (error.code === 'ENOENT') {
+        if (command === 'megatools') continue;
+        throw new Error('MEGA downloader missing: install megatools on the runner');
+      }
+      if (error.killed && error.signal === 'SIGKILL') {
+        throw new Error(`MEGA download timed out after ${Math.ceil(timeout / 1000)} seconds`);
+      }
+      const detail = String(error.stderr || error.stdout || '')
+        .replace(/https?:\/\/\S+/gi, '[URL]')
+        .replace(/[\w-]{43,}/g, '[redacted]')
+        .replace(/\s+/g, ' ').trim().slice(-500);
+      throw new Error(`MEGA downloader failed (${error.code ?? error.signal})${detail ? ': ' + detail : ''}`);
+    }
   }
   const files = await readdir(directory, {withFileTypes: true});
   if (files.length !== 1 || !files[0].isFile()) throw new Error('Expected one downloaded video');

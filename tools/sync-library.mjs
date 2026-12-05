@@ -134,7 +134,7 @@ export async function main() {
   if (storage) {
     try {
       videos = await prepareVideos(merged.library, {
-        storage, assets, deadline: deadline + 12 * 60 * 1000, failures,
+        storage, assets, deadline: deadline + 80 * 60 * 1000, failures,
       });
     } catch (error) {
       failures.push({error: `Video mirror failed: ${error.message}`});

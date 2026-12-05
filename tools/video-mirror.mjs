@@ -54,7 +54,7 @@ function megaLink(raw) {
 async function downloadMega(url, directory, deadline, progress) {
   const path = join(directory, 'video');
   for (const command of ['megatools', 'megadl']) {
-    const timeout = Math.min(900_000, deadline - Date.now());
+    const timeout = Math.min(2 * 60 * 60 * 1000, deadline - Date.now());
     if (timeout <= 0) throw new Error('Video mirror deadline reached before download');
     const args = ['--no-progress', '--path', '-', url];
     if (command === 'megatools') args.unshift('dl');

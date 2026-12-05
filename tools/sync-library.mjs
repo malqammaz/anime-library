@@ -2,7 +2,7 @@ import {readFile, writeFile, appendFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './library-merge.mjs';
-import {prepareVideos, releaseStorage} from './video-mirror.mjs';
+import {episodeAssetKey, prepareVideos, releaseStorage, uploadedVideos} from './video-mirror.mjs';
 import {loadWorkflowCatalog, workflowDatabase} from './catalog-database.mjs';
 import {createCatalogDatabase} from '../catalog-database.js';
 
@@ -37,7 +37,7 @@ export async function fetchPage(raw, options = {}) {
   throw new Error('Too many redirects');
 }
 
-export async function collectShow(show, {source, deadline, fetchHtml = fetchPage}) {
+export async function collectShow(show, {source, deadline, fetchHtml = fetchPage, uploaded}) {
   const pageUrl = allowedPage(show.animeUrl);
   let response = await fetchHtml(pageUrl.href, {signal: AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - Date.now())))});
   if (!response.ok) throw new Error(`Anime page HTTP ${response.status}`);
@@ -55,8 +55,10 @@ export async function collectShow(show, {source, deadline, fetchHtml = fetchPage
   }
   if (!source.includes(deadlineMarker)) throw new Error('Collector deadline marker changed');
   const bounded = source.replace(deadlineMarker, 'const deadline = Math.min(runDeadline, Date.now() + 10 * 60 * 1000);');
-  const invoke = new AsyncFunction('document', 'location', 'DOMParser', 'fetch', 'runDeadline', bounded);
-  const result = await invoke(doc, base, DOMParser, fetchHtml, deadline);
+  const invoke = new AsyncFunction('document', 'location', 'DOMParser', 'fetch', 'runDeadline', 'isUploaded', bounded);
+  const key = pageKey(base.href);
+  const isUploaded = number => number != null && uploaded?.has(episodeAssetKey(key, number));
+  const result = await invoke(doc, base, DOMParser, fetchHtml, deadline, isUploaded);
   if (result.error || !result.episodes?.length) throw new Error(result.error || 'No episodes discovered');
   const title = typeof show.title === 'string' && show.title.trim() ? show.title : result.title;
   if (!title) throw new Error('The anime page has no title');
@@ -90,6 +92,16 @@ export async function main() {
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
   const deadline = Date.now() + 90 * 60 * 1000;
   const collected = [], failures = [], skipped = [];
+  const storage = !dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true' ? releaseStorage(REPOSITORY, token) : null;
+  let assets, uploaded;
+  if (storage) {
+    try {
+      assets = await storage.list();
+      uploaded = uploadedVideos(assets);
+    } catch (error) {
+      console.warn(`Could not check GitHub uploads before collection: ${error.message}`);
+    }
+  }
   const seen = new Set();
   const queue = [];
   for (const show of library.anime) {
@@ -106,10 +118,11 @@ export async function main() {
     }
     console.log(`Collecting ${index + 1}/${Math.min(queue.length, limit)}: ${show.title || 'URL-only entry'}`);
     try {
-      const result = await collectShow(show, {source, deadline});
+      const result = await collectShow(show, {source, deadline, uploaded});
       collected.push(result);
-      const errors = result.episodes.filter(e => e.error || !e.links?.length).length;
-      console.log(`Collected ${result.processed} episodes; ${errors} incomplete`);
+      const errors = result.episodes.filter(e => !e.alreadyUploaded && (e.error || !e.links?.length)).length;
+      const reused = result.episodes.filter(e => e.alreadyUploaded).length;
+      console.log(`Episodes: ${result.processed}, skipped ${reused} already on GitHub, ${errors} incomplete`);
       if (result.truncated || errors) failures.push({title: result.title, error: 'Partial extraction; existing data retained'});
     } catch (error) {
       failures.push({title: show.title || '', url: show.animeUrl, error: String(error.message)});
@@ -118,10 +131,10 @@ export async function main() {
   }
   const merged = mergeCollected(library, collected);
   let videos;
-  if (!dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true') {
+  if (storage) {
     try {
       videos = await prepareVideos(merged.library, {
-        storage: releaseStorage(REPOSITORY, token), deadline: deadline + 12 * 60 * 1000, failures,
+        storage, assets, deadline: deadline + 12 * 60 * 1000, failures,
       });
     } catch (error) {
       failures.push({error: `Video mirror failed: ${error.message}`});

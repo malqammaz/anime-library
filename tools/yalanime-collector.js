@@ -108,6 +108,10 @@ let image = findCover(document, location.href);
 let coverAttempted = false;
 for (const episode of episodes) {
   if (Date.now() >= deadline) break;
+  if (typeof isUploaded === 'function' && isUploaded(episode.number)) {
+    results.push({...episode, alreadyUploaded: true, links: []});
+    continue;
+  }
   try {
     let doc;
     let base = episode.url;

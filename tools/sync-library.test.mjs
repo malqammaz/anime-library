@@ -2,7 +2,8 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {collectShow, saveCollected} from './sync-library.mjs';
-import {mergeCollected} from './library-merge.mjs';
+import {episodeAssetKey, uploadedVideos} from './video-mirror.mjs';
+import {pageKey, mergeCollected} from './library-merge.mjs';
 
 const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
 const url = 'https://yalanime.com/anime/test/';
@@ -98,4 +99,23 @@ test('Retries a conflicting write with the latest revision and keeps concurrent 
   });
   assert.equal(result.unchanged, false);
   assert.equal(writes, 2);
+});
+
+test('skips uploaded episode pages while discovering new episodes and retaining saved links', async () => {
+  const key = episodeAssetKey(pageKey(url), 1);
+  const uploaded = uploadedVideos([{name: key + '.mp4', state: 'uploaded', size: 20}]);
+  const pages = [];
+  const fetchHtml = async page => {
+    pages.push(page);
+    const html = page === url ? showHtml.replace('</div>', '<a href="/episode-2/watch/">الحلقة 2</a></div>') : playerHtml;
+    return {ok: true, url: page, text: async () => html};
+  };
+  const result = await collectShow({animeUrl: url}, {source, deadline: Date.now() + 60000, fetchHtml, uploaded});
+  assert.deepEqual(pages, [url, 'https://yalanime.com/episode-2/watch/']);
+  assert.equal(result.truncated, false);
+  assert.equal(result.episodes[0].alreadyUploaded, true);
+  const saved = extracted();
+  const merged = mergeCollected({anime: [saved]}, [result]).library.anime[0];
+  assert.deepEqual(merged.episodes[0], saved.episodes[0]);
+  assert.equal(merged.episodes[1].number, 2);
 });

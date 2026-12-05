@@ -19,6 +19,20 @@ const extensionByMime = new Map([
 ]);
 const assetPattern = /^(episode-[a-f0-9]{64})\.(?:mp4|mkv|webm|mov|m4v|avi)$/;
 
+export function episodeAssetKey(page, number) {
+  const id = createHash('sha256').update(JSON.stringify([page, numberOf(number)])).digest('hex');
+  return `episode-${id}`;
+}
+
+export function uploadedVideos(assets) {
+  const videos = new Map();
+  for (const asset of assets) {
+    const match = assetPattern.exec(asset.name);
+    if (match && asset.state === 'uploaded' && asset.size > 0) videos.set(match[1], asset);
+  }
+  return videos;
+}
+
 function latestEpisodes(library) {
   const entries = new Map();
   for (const show of library.anime) {
@@ -26,8 +40,7 @@ function latestEpisodes(library) {
     if (!key) continue;
     const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, 30);
     for (const episode of latest) {
-      const id = createHash('sha256').update(JSON.stringify([key, numberOf(episode.number)])).digest('hex');
-      entries.set(`episode-${id}`, {show, episode});
+      entries.set(episodeAssetKey(key, episode.number), {show, episode});
     }
   }
   return entries;
@@ -140,15 +153,11 @@ export function releaseStorage(repository, token) {
   };
 }
 
-export async function prepareVideos(library, {storage, deadline, failures, download = downloadMega, log = console.log}) {
+export async function prepareVideos(library, {storage, assets: listedAssets, deadline, failures, download = downloadMega, log = console.log}) {
   const episodes = latestEpisodes(library);
   log(`[Video mirror] Checking existing GitHub assets for ${episodes.size} episodes`);
-  const assets = await storage.list();
-  const available = new Map();
-  for (const asset of assets) {
-    const match = assetPattern.exec(asset.name);
-    if (match && asset.state === 'uploaded' && asset.size > 0) available.set(match[1], asset);
-  }
+  const assets = listedAssets ?? await storage.list();
+  const available = uploadedVideos(assets);
 
   async function processEpisode([key, {show, episode}], position) {
     const title = String(show.title ?? show.animeUrl).replace(/[\r\n]/g, ' ');

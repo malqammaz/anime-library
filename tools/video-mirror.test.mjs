@@ -11,7 +11,7 @@ const library = numbers => ({anime: [{
   episodes: numbers.map(episode),
 }]});
 
-test('downloads the latest 20 episodes, reuses assets and prunes after updating links', async () => {
+test('downloads the latest 30 episodes, reuses assets and prunes after updating links', async () => {
   const assets = [], downloaded = [], deleted = [], failures = [], logs = [];
   const storage = {
     list: async () => [...assets],
@@ -29,28 +29,28 @@ test('downloads the latest 20 episodes, reuses assets and prunes after updating 
       return {path: 'fixture.mp4', extension: '.mp4'};
     },
   };
-  const first = library([1, 21, 2, ...Array.from({length: 18}, (_, i) => i + 3)]);
+  const first = library([1, 31, 2, ...Array.from({length: 28}, (_, i) => i + 3)]);
   const firstRun = await prepareVideos(first, options);
   firstRun.apply(first);
   assert.deepEqual(first.anime[0].episodes.slice(0, 3).map(e => e.links.length), [1, 2, 2]);
-  assert.deepEqual(downloaded, Array(20).fill(`https://mega.nz/#!12345678!${'k'.repeat(43)}`));
-  assert.equal(firstRun.linkedCount, 20);
-  assert.deepEqual(logs.filter(message => message.startsWith('[Video 1/20]')), [
-    '[Video 1/20] Anime, episode 21: Downloading from MEGA',
-    '[Video 1/20] Anime, episode 21: Uploading to GitHub Releases',
-    '[Video 1/20] Anime, episode 21: Upload complete',
+  assert.deepEqual(downloaded, Array(30).fill(`https://mega.nz/#!12345678!${'k'.repeat(43)}`));
+  assert.equal(firstRun.linkedCount, 30);
+  assert.deepEqual(logs.filter(message => message.startsWith('[Video 1/30]')), [
+    '[Video 1/30] Anime, episode 31: Downloading from MEGA',
+    '[Video 1/30] Anime, episode 31: Uploading to GitHub Releases',
+    '[Video 1/30] Anime, episode 31: Upload complete',
   ]);
 
   const unchanged = structuredClone(first);
   const secondRun = await prepareVideos(first, options);
   secondRun.apply(first);
   assert.deepEqual(first, unchanged);
-  assert.equal(downloaded.length, 20);
-  assert.equal(logs.at(-1), '[Video 20/20] Anime, episode 2: Already on GitHub, skipping download');
+  assert.equal(downloaded.length, 30);
+  assert.equal(logs.at(-1), '[Video 30/30] Anime, episode 2: Already on GitHub, skipping download');
 
-  first.anime[0].episodes.push(episode(22));
+  first.anime[0].episodes.push(episode(32));
   const next = await prepareVideos(first, options);
-  assert.equal(downloaded.length, 21);
+  assert.equal(downloaded.length, 31);
   assert.deepEqual(deleted, []);
   next.apply(first);
   assert.deepEqual(first.anime[0].episodes.slice(0, 3).map(e => e.links.length), [1, 2, 1]);

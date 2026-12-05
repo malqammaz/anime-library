@@ -1,9 +1,11 @@
-import {execFile} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {openAsBlob} from 'node:fs';
-import {mkdtemp, readdir, rm, stat} from 'node:fs/promises';
+import {createWriteStream, openAsBlob} from 'node:fs';
+import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {extname, join} from 'node:path';
+import {join} from 'node:path';
+import {Transform} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {promisify} from 'node:util';
 import {numberOf, pageKey} from './library-merge.mjs';
 
@@ -11,7 +13,10 @@ const exec = promisify(execFile);
 const tag = 'episode-videos';
 const linkType = 'github-video';
 const parallelVideos = 3;
-const videoExtensions = new Set(['.mp4', '.mkv', '.webm', '.mov', '.m4v', '.avi']);
+const extensionByMime = new Map([
+  ['video/mp4', '.mp4'], ['video/x-m4v', '.m4v'], ['video/webm', '.webm'],
+  ['video/x-matroska', '.mkv'], ['video/quicktime', '.mov'], ['video/x-msvideo', '.avi'],
+]);
 const assetPattern = /^(episode-[a-f0-9]{64})\.(?:mp4|mkv|webm|mov|m4v|avi)$/;
 
 function latestEpisodes(library) {
@@ -33,40 +38,62 @@ function megaLink(raw) {
   return match && `https://mega.nz/#!${match[1]}!${match[2]}`;
 }
 
-async function downloadMega(url, directory, deadline) {
-  const args = ['--no-progress', '--path', directory, url];
+async function downloadMega(url, directory, deadline, progress) {
+  const path = join(directory, 'video');
   for (const command of ['megatools', 'megadl']) {
-    const timeout = Math.min(15 * 60 * 1000, deadline - Date.now());
+    const timeout = Math.min(900_000, deadline - Date.now());
     if (timeout <= 0) throw new Error('Video mirror deadline reached before download');
-    try {
-      await exec(command, command === 'megatools' ? ['dl', ...args] : args, {
-        env: {PATH: process.env.PATH}, timeout, killSignal: 'SIGKILL',
-      });
-      break;
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        if (command === 'megatools') continue;
-        throw new Error('MEGA downloader missing: install megatools on the runner');
-      }
-      if (error.killed && error.signal === 'SIGKILL') {
-        throw new Error(`MEGA download timed out after ${Math.ceil(timeout / 1000)} seconds`);
-      }
-      const detail = String(error.stderr || error.stdout || '')
-        .replace(/https?:\/\/\S+/gi, '[URL]')
-        .replace(/[\w-]{43,}/g, '[redacted]')
-        .replace(/\s+/g, ' ').trim().slice(-500);
-      throw new Error(`MEGA downloader failed (${error.code ?? error.signal})${detail ? ': ' + detail : ''}`);
+    const args = ['--no-progress', '--path', '-', url];
+    if (command === 'megatools') args.unshift('dl');
+    const child = spawn(command, args, {env: {PATH: process.env.PATH}, stdio: ['ignore', 'pipe', 'pipe']});
+    let bytes = 0;
+    let diagnostic = '';
+    let timedOut = false;
+    child.stderr.setEncoding('utf8').on('data', chunk => {
+      diagnostic = (diagnostic + chunk).slice(-4096);
+    });
+    const ended = new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', (code, signal) => resolve({code, signal}));
+    });
+    const count = new Transform({
+      transform(chunk, encoding, done) {
+        if (bytes === 0) progress('First file data received from MEGA');
+        bytes += chunk.length;
+        if (bytes >= 2 ** 31) return done(new Error('Video exceeds the supported file size'));
+        done(null, chunk);
+      },
+    });
+    progress('Waiting for first file bytes');
+    const heartbeat = setInterval(() => progress(`Received ${bytes} file bytes`), 30_000);
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeout);
+    const copying = pipeline(child.stdout, count, createWriteStream(path));
+    // Stop the producer if the destination fails, then wait for both to finish.
+    copying.catch(() => child.kill('SIGKILL'));
+    const [exit, copy] = await Promise.allSettled([ended, copying]);
+    clearInterval(heartbeat);
+    clearTimeout(timer);
+    if (exit.status === 'rejected') {
+      if (command === 'megatools' && exit.reason.code === 'ENOENT') continue;
+      throw new Error(`Could not start ${command}: ${exit.reason.code || 'spawn error'}`);
     }
+    const detail = diagnostic.replace(/https?:\/\/\S+/gi, '[URL]')
+      .replace(/[\w-]{43,}/g, '[redacted]').replace(/\s+/g, ' ').trim().slice(-500);
+    if (timedOut || exit.value.code !== 0) {
+      if (!timedOut && copy.status === 'rejected') throw copy.reason;
+      const reason = timedOut ? 'timed out' : `exited with ${exit.value.code ?? exit.value.signal}`;
+      throw new Error(`MEGA ${reason} after delivering ${bytes} file bytes${detail ? ': ' + detail : ''}`);
+    }
+    if (copy.status === 'rejected') throw copy.reason;
+    if (!bytes) throw new Error('MEGA completed with zero file bytes');
+    const {stdout} = await exec('file', ['--brief', '--mime-type', path]);
+    const extension = extensionByMime.get(stdout.trim());
+    if (!extension) throw new Error(`Unsupported video type: ${stdout.trim()}`);
+    return {path, extension};
   }
-  const files = await readdir(directory, {withFileTypes: true});
-  if (files.length !== 1 || !files[0].isFile()) throw new Error('Expected one downloaded video');
-  const path = join(directory, files[0].name);
-  const extension = extname(path).toLowerCase();
-  const {size} = await stat(path);
-  if (!videoExtensions.has(extension) || size === 0 || size >= 2 ** 31) {
-    throw new Error('Unsupported video extension or file size');
-  }
-  return {path, extension};
 }
 
 export function releaseStorage(repository, token) {
@@ -140,7 +167,7 @@ export async function prepareVideos(library, {storage, deadline, failures, downl
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
       progress('Downloading from MEGA');
-      const {path, extension} = await download(url, directory, deadline);
+      const {path, extension} = await download(url, directory, deadline, progress);
       const name = key + extension;
       for (const asset of assets.filter(asset => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);

@@ -5,6 +5,11 @@ on:
     # 03:17 and 15:17 in Jordan (UTC+3).
     - cron: '17 0,12 * * *'
   workflow_dispatch:
+    inputs:
+      retry_blocked:
+        description: Retry previously blocked video sources
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -37,3 +42,8 @@ jobs:
           SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ENABLE_VIDEO_MIRROR: ${{ vars.ENABLE_VIDEO_MIRROR }}
+          MIRROR_EPISODES_PER_ANIME: ${{ vars.MIRROR_EPISODES_PER_ANIME }}
+          MIRROR_PARALLEL_DOWNLOADS: ${{ vars.MIRROR_PARALLEL_DOWNLOADS }}
+          COLLECTION_MINUTES: ${{ vars.COLLECTION_MINUTES }}
+          MIRROR_DOWNLOAD_MINUTES: ${{ vars.MIRROR_DOWNLOAD_MINUTES }}
+          RETRY_BLOCKED: ${{ inputs.retry_blocked }}

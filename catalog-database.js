@@ -20,6 +20,7 @@ export function createCatalogDatabase({apiKey = publicKey, token, fetchImpl = fe
   }
 
   return {
+    maintain: (operation, confirmation) => call('/rest/v1/rpc/maintain_anime_catalog', {operation, confirmation}),
     load: () => call('/rest/v1/rpc/read_relational_catalog', {}),
     async save(document, revision) {
       const next = await call('/rest/v1/rpc/save_relational_catalog', {expected_revision: revision, document});

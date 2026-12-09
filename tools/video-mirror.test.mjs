@@ -88,3 +88,24 @@ test('limits simultaneous downloads to three', {timeout: 3000}, async () => {
   assert.equal(result.linkedCount, 4);
   assert.deepEqual(failures, []);
 });
+
+test('remembers only blocked sources and retries a changed URL or explicit retry', async () => {
+  const data = library([1]);
+  let attempts = 0;
+  const settings = {episodesPerAnime: 1, parallelDownloads: 1, downloadMinutes: 1};
+  const options = {settings, storage: {list: async () => []}, failures: [],
+    deadline: Date.now() + 60000, log() {},
+    async download() { attempts++; throw new Error('MEGA EBLOCKED'); },
+  };
+  async function run() { (await prepareVideos(data, options)).apply(data); }
+  await run();
+  assert.match(data.anime[0].episodes[0].blockedMirrorSource, /^[a-f0-9]{64}$/);
+  await run();
+  assert.equal(attempts, 1);
+  data.anime[0].episodes[0].links[0].url = mega.replace('12345678', '87654321');
+  await run();
+  assert.equal(attempts, 2);
+  settings.retryBlocked = true;
+  await run();
+  assert.equal(attempts, 3);
+});

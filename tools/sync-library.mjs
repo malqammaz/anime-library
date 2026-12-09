@@ -1,5 +1,6 @@
 import {readFile, writeFile, appendFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
+import {readSettings} from './sync-settings.mjs';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './library-merge.mjs';
 import {episodeAssetKey, prepareVideos, releaseStorage, uploadedVideos} from './video-mirror.mjs';
@@ -76,12 +77,13 @@ export async function saveCollected(collected, database, applyVideos) {
       await database.save(merged.library, revision);
       return {unchanged: false, ...merged.counts};
     } catch (error) {
-      if (error.status !== 409 || attempt === 2) throw error;
+      if (error.status !== 409 || attempt === 2) throw new Error('Catalog database write failed: ' + error.message, {cause: error});
     }
   }
 }
 
 export async function main() {
+  const settings = readSettings();
   const dryRun = process.argv.includes('--dry-run');
   const limitArg = process.argv.find(arg => arg.startsWith('--limit='));
   const limit = limitArg ? Number(limitArg.split('=')[1]) : Infinity;
@@ -90,7 +92,8 @@ export async function main() {
   const database = dryRun ? createCatalogDatabase() : workflowDatabase();
   const {document: library} = await loadWorkflowCatalog(database);
   const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
-  const deadline = Date.now() + 90 * 60 * 1000;
+  const started = Date.now();
+  const deadline = started + settings.collectionMinutes * 60_000;
   const collected = [], failures = [], skipped = [];
   const storage = !dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true' ? releaseStorage(REPOSITORY, token) : null;
   let assets, uploaded;
@@ -130,30 +133,54 @@ export async function main() {
     }
   }
   const merged = mergeCollected(library, collected);
+  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, database);
+  await summary([
+    '## Catalog',
+    dryRun ? 'Dry run' : saved.unchanged ? 'Checked; no catalog changes' : 'Catalog saved',
+    `Collected: ${collected.length} · New episodes: ${saved.addedEpisodes} · Episodes merged: ${saved.updatedEpisodes}`,
+    `Incomplete collections: ${failures.length} · Skipped entries: ${skipped.length}`,
+    ...issueLines([...failures, ...skipped]),
+  ]);
+
+  const mirrorIssues = [];
   let videos;
-  if (storage) {
+  if (storage && merged.library.anime.length) {
     try {
       videos = await prepareVideos(merged.library, {
-        storage, assets, deadline: deadline + 80 * 60 * 1000, failures,
+        storage, assets, settings, deadline: started + 170 * 60_000, failures: mirrorIssues,
       });
     } catch (error) {
-      failures.push({error: `Video mirror failed: ${error.message}`});
+      mirrorIssues.push({error: error.message});
     }
+    if (videos) {
+      // Re-read before writing links and blocked fingerprints. Prune only after this write succeeds.
+      await saveCollected([], database, videos.apply);
+      await videos.prune();
+    }
+    await summary(['## Video mirror', `Links: ${videos?.linkedCount ?? 0} · Issues: ${mirrorIssues.length}`, ...issueLines(mirrorIssues)]);
+    if (mirrorIssues.length) console.warn(`::warning::Video mirror reported ${mirrorIssues.length} issues. See the job summary.`);
   }
-  if (videos) console.log('[Video mirror] Saving video links to Supabase');
-  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, database, videos?.apply);
-  await videos?.prune();
-  if (videos) console.log(`[Video mirror] Finished with ${videos.linkedCount} video links`);
-  const report = {saved, extracted: collected.length, ...(videos && {videoLinks: videos.linkedCount}), failures, skipped};
+  const report = {saved, extracted: collected.length, videoLinks: videos?.linkedCount, failures, skipped, mirrorIssues};
   await writeFile('sync-report.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    await appendFile(process.env.GITHUB_STEP_SUMMARY,
-      `## Anime library sync\n\nAnime collected: ${collected.length}\n\nNew episodes: ${saved.addedEpisodes}\n\nMerged episodes: ${saved.updatedEpisodes}\n\nFailures/partial results: ${failures.length}\n\nSkipped entries: ${skipped.length}\n\nLibrary unchanged: ${saved.unchanged ?? 'dry run'}\n`);
-  }
-  // Save successful results first, then mark failures so Actions can report them.
-  if (failures.length) process.exitCode = 1;
+  if (failures.length || skipped.length) process.exitCode = 1;
 }
+
+function issueLines(issues) {
+  // A fenced, indented block keeps scraped titles and error text out of Markdown markup.
+  return issues.slice(0, 100).map(issue => '    ' + [issue.title,
+    issue.episode == null ? '' : 'episode ' + issue.episode, issue.error || issue.reason]
+    .filter(Boolean).join(' — ').replace(/[\r\n]/g, ' '));
+}
+
+async function summary(lines) {
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n\n');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+  main().catch(async error => {
+    console.error(error.message);
+    process.exitCode = 1;
+    await summary(['## Sync stopped', ...issueLines([{error: error.message}])]);
+  });
 }

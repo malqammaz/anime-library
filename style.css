@@ -189,25 +189,3 @@ footer { margin-top: 3rem; padding-block: 1.2rem; border-top: 1px solid var(--li
   background: var(--raised);
   border-color: var(--accent);
 }
-
-/* Catalog cards share Bootstrap's card and badge styles with the library theme. */
-#items.grid:not(.list, .episodes, .links) { align-items: stretch; }
-.catalog-card {
-  --bs-card-color: var(--text);
-  --bs-card-bg: var(--surface);
-  --bs-card-spacer-x: .9rem;
-  --bs-card-spacer-y: .85rem;
-  color: var(--text);
-  transition: box-shadow .18s ease, background-color .18s ease;
-}
-.catalog-card:hover, .catalog-card:focus-within { background: var(--raised); }
-.catalog-card .card-body { gap: .6rem; }
-.catalog-card .card-title { font-weight: 700; }
-.catalog-card .badge { font-size: .75rem; }
-.catalog-count { background: var(--raised); color: var(--text); }
-.catalog-watched { background: #253b34; color: var(--green); }
-.list .catalog-card { padding-inline-end: 0; }
-.list .catalog-card .card-body { padding-block: .25rem; }
-@media (prefers-reduced-motion: reduce) {
-  .catalog-card { transition: none; }
-}

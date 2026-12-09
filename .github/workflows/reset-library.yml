@@ -2,6 +2,16 @@ name: Reset anime library
 
 on:
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Catalog operation
+        type: choice
+        options: [reset, restore]
+        required: true
+      confirmation:
+        description: Type RESET CATALOG or RESTORE CATALOG
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -19,7 +29,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Empty the Supabase catalog
+      - name: Run confirmed catalog operation
         env:
+          CATALOG_OPERATION: ${{ inputs.operation }}
+          CATALOG_CONFIRMATION: ${{ inputs.confirmation }}
           SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
         run: node tools/reset-catalog.mjs

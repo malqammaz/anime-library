@@ -9,10 +9,12 @@ import {pipeline} from 'node:stream/promises';
 import {promisify} from 'node:util';
 import {numberOf, pageKey} from './library-merge.mjs';
 
+import {readSettings} from './sync-settings.mjs';
+
 const exec = promisify(execFile);
 const tag = 'episode-videos';
 const linkType = 'github-video';
-const parallelVideos = 3;
+
 const extensionByMime = new Map([
   ['video/mp4', '.mp4'], ['video/x-m4v', '.m4v'], ['video/webm', '.webm'],
   ['video/x-matroska', '.mkv'], ['video/quicktime', '.mov'], ['video/x-msvideo', '.avi'],
@@ -33,12 +35,12 @@ export function uploadedVideos(assets) {
   return videos;
 }
 
-function latestEpisodes(library) {
+function latestEpisodes(library, limit) {
   const entries = new Map();
   for (const show of library.anime) {
     const key = pageKey(show?.animeUrl);
     if (!key) continue;
-    const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, 30);
+    const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, limit);
     for (const episode of latest) {
       entries.set(episodeAssetKey(key, episode.number), {show, episode});
     }
@@ -51,10 +53,10 @@ function megaLink(raw) {
   return match && `https://mega.nz/#!${match[1]}!${match[2]}`;
 }
 
-async function downloadMega(url, directory, deadline, progress) {
+async function downloadMega(url, directory, deadline, progress, minutes) {
   const path = join(directory, 'video');
   for (const command of ['megatools', 'megadl']) {
-    const timeout = Math.min(2 * 60 * 60 * 1000, deadline - Date.now());
+    const timeout = Math.min(minutes * 60_000, deadline - Date.now());
     if (timeout <= 0) throw new Error('Video mirror deadline reached before download');
     const args = ['--no-progress', '--path', '-', url];
     if (command === 'megatools') args.unshift('dl');
@@ -153,8 +155,9 @@ export function releaseStorage(repository, token) {
   };
 }
 
-export async function prepareVideos(library, {storage, assets: listedAssets, deadline, failures, download = downloadMega, log = console.log}) {
-  const episodes = latestEpisodes(library);
+export async function prepareVideos(library, {storage, assets: listedAssets, deadline, failures, settings = readSettings(), download = downloadMega, log = console.log}) {
+  const episodes = latestEpisodes(library, settings.episodesPerAnime);
+  const blocked = new Map();
   log(`[Video mirror] Checking existing GitHub assets for ${episodes.size} episodes`);
   const assets = listedAssets ?? await storage.list();
   const available = uploadedVideos(assets);
@@ -172,11 +175,16 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
       failures.push({title: show.title, episode: episode.number, error: 'No supported MEGA file link'});
       return;
     }
+    const fingerprint = createHash('sha256').update(url).digest('hex');
+    if (!settings.retryBlocked && episode.blockedMirrorSource === fingerprint) {
+      failures.push({title, episode: episode.number, error: 'Previously blocked source; skipped'});
+      return;
+    }
     let directory;
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
       progress('Downloading from MEGA');
-      const {path, extension} = await download(url, directory, deadline, progress);
+      const {path, extension} = await download(url, directory, deadline, progress, settings.downloadMinutes);
       const name = key + extension;
       for (const asset of assets.filter(asset => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);
@@ -188,6 +196,7 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
       assets.push(asset);
       progress('Upload complete');
     } catch (error) {
+      if (/\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
       progress(`Failed: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
       failures.push({title: show.title, episode: episode.number, error: error.message});
     } finally {
@@ -203,7 +212,7 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
       await processEpisode(queue[index], index + 1);
     }
   }
-  await Promise.all(Array.from({length: Math.min(parallelVideos, queue.length)}, worker));
+  await Promise.all(Array.from({length: Math.min(settings.parallelDownloads, queue.length)}, worker));
   if (position < queue.length) {
     log(`[Video mirror] Time limit reached with ${queue.length - position} episodes remaining`);
     failures.push({error: 'Video mirror time limit reached; remaining episodes will be retried'});
@@ -218,9 +227,14 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
           episode.links = episode.links.filter(link => link.type !== linkType);
         }
       }
-      for (const [key, {episode}] of latestEpisodes(current)) {
+      for (const [key, {episode}] of latestEpisodes(current, settings.episodesPerAnime)) {
         const asset = available.get(key);
-        if (!asset) continue;
+        if (!asset) {
+          const fingerprint = blocked.get(key);
+          if (fingerprint) episode.blockedMirrorSource = fingerprint;
+          continue;
+        }
+        delete episode.blockedMirrorSource;
         linkedAssets.add(asset.id);
         episode.links.unshift({url: asset.browser_download_url, label: 'تحميل من GitHub', type: linkType, quality: ''});
       }

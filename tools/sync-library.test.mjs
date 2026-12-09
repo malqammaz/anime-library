@@ -119,3 +119,10 @@ test('skips uploaded episode pages while discovering new episodes and retaining 
   assert.deepEqual(merged.episodes[0], saved.episodes[0]);
   assert.equal(merged.episodes[1].number, 2);
 });
+
+test('catalog write failure propagates and identifies the failing operation', async () => {
+  await assert.rejects(saveCollected([extracted()], {
+    load: async () => ({document: {anime: [{animeUrl: url}]}, revision: 1}),
+    save: async () => { throw new Error('offline'); },
+  }), /Catalog database write failed: offline/);
+});

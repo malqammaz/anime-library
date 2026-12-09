@@ -145,7 +145,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     $('view').hidden=!isHome;
     $('view').setAttribute('aria-pressed',String(listView));
     for(const item of filtered){
-      const card=document.createElement('article');card.className='card';
+      const card=document.createElement('article');card.className=isHome ? 'card catalog-card border-0 shadow-sm' : 'card';
       const link=document.createElement('a');link.className='card-link';link.href=item.url || item.href;card.append(link);
       if (item.asset) {
         link.setAttribute('aria-haspopup', 'dialog');
@@ -158,16 +158,30 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
         });
       }
       const artwork=document.createElement('span');
-      artwork.className='artwork';
+      artwork.className=isHome ? 'artwork card-img-top' : 'artwork';
       artwork.setAttribute('aria-hidden','true');
       artwork.textContent=item.icon;
       link.append(artwork);
       const details=document.createElement('div');
-      details.className='card-details';
+      details.className=isHome ? 'card-details card-body' : 'card-details';
       link.append(details);
       const add=(tag,cls,text)=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;details.append(el);return el;};
-      add('h3','',item.title).dir='auto';
-      add('span','meta',item.meta);
+      add('h3',isHome ? 'card-title' : '',item.title).dir='auto';
+      if (isHome) {
+        const metadata = add('span', 'catalog-meta d-flex flex-wrap align-items-center gap-2', '');
+        const count = document.createElement('span');
+        count.className = 'badge rounded-pill catalog-count';
+        count.textContent = item.meta;
+        metadata.append(count);
+        if (item.showViewed) {
+          const watched = document.createElement('span');
+          watched.className = 'badge rounded-pill catalog-watched';
+          watched.textContent = '✓ تمت المشاهدة';
+          metadata.append(watched);
+        }
+      } else {
+        add('span','meta',item.meta);
+      }
       if(item.image){const img=document.createElement('img');img.className='cover';img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';img.src=item.image;img.addEventListener('error',()=>img.remove());artwork.append(img);}
       if(item.badge)add('span','badge',item.badge);if(item.hostname)add('span','url',item.hostname);
       if(item.episodeKey){
@@ -180,9 +194,6 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
         button.dataset.episodeKey=item.episodeKey;
         button.addEventListener('click',async()=>{await syncWatchHistory(item.episodeKey);[...document.querySelectorAll('.watched-toggle')].find(b=>b.dataset.episodeKey===item.episodeKey)?.focus();});
         card.append(button);
-      }
-      if(item.showViewed){
-        const badge=document.createElement('span');badge.className='watched-label';badge.textContent='✓ تمت المشاهدة';card.append(badge);
       }
       $('items').append(card);
     }

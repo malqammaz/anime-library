@@ -1,5 +1,10 @@
 export function moveFocus(event) {
-  const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+  const directions = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+  };
   const vector = directions[event.key];
   if (!vector || !event.target.matches('[data-tv]:not(input):not(select)')) return;
   const origin = event.target.getBoundingClientRect();
@@ -15,7 +20,13 @@ export function moveFocus(event) {
     const across = Math.abs(dx * y + dy * x);
     if (forward <= 0 || across > forward) continue;
     const distance = forward + 2 * across;
-    if (distance < score) { best = node; score = distance; }
+    if (distance < score) {
+      best = node;
+      score = distance;
+    }
   }
-  if (best) { event.preventDefault(); best.focus(); }
+  if (best) {
+    event.preventDefault();
+    best.focus();
+  }
 }

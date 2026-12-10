@@ -68,6 +68,6 @@ onMounted(mountVideoPlayer);
   #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
   #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--accent); }
   #stage.cursor-idle, #stage.cursor-idle * { cursor: none; }
-  #next-countdown:not([hidden]) { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 .35rem; border-radius: .45rem; background: rgba(0,0,0,.18); font-variant-numeric: tabular-nums; font-weight: 800; }
+  #next-countdown:not([hidden]) { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 .35rem; border-radius: .45rem; background: transparent; font-variant-numeric: tabular-nums; font-weight: 800; }
   #next-countdown[hidden] { display: none; }
 </style>

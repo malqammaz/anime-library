@@ -5,35 +5,119 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مشغّل الحلقة</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; color: white; font: 15px system-ui, sans-serif; }
-  video { display: block; width: 100%; height: 100%; }
-  #error { position: absolute; inset: 0; margin: 0; padding: 16px; display: grid; place-items: center; }
-  #error[hidden] { display: none; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #090a10; color: #fff; font: 16px system-ui, sans-serif; }
+  main { position: relative; height: 100%; background: #090a10; }
+  video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .controls { position: absolute; inset: auto 0 0; padding: clamp(.65rem, 2.5vw, 2rem); background: linear-gradient(transparent, #090a10 55%); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+  button { padding: .5rem .85rem; min-height: 44px; background: #25283a; border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .55; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #d6c6ff; outline-offset: 3px; }
+  #next { background: #d6c6ff; border-color: transparent; color: #171224; font-weight: 700; }
+  #seek { display: block; width: 100%; height: 32px; accent-color: #d6c6ff; }
+  #time { font-variant-numeric: tabular-nums; margin-inline-start: auto; }
+  #status { margin: .35rem 0; }
+  #status:empty { display: none; }
 </style>
 </head>
 <body>
-<video controls autoplay playsinline aria-label="فيديو الحلقة"></video>
-<p id="error" role="alert" hidden>تعذّر تشغيل هذه الحلقة في المتصفح.</p>
+<main id="stage">
+  <video controls autoplay playsinline aria-label="فيديو الحلقة"></video>
+  <section class="controls" aria-label="أدوات التشغيل" hidden>
+    <p id="status" role="status"></p>
+    <input id="seek" type="range" min="0" max="0" value="0" step="1" dir="ltr" aria-label="موضع التشغيل">
+    <div class="actions">
+      <button id="play" type="button">تشغيل</button>
+      <button id="back" type="button">−١٠ ث</button>
+      <button id="forward" type="button">+١٠ ث</button>
+      <button id="mute" type="button">كتم</button>
+      <button id="full" type="button">ملء الشاشة</button>
+      <button id="next" type="button" hidden>الحلقة التالية</button>
+      <span id="time" dir="ltr">0:00 / 0:00</span>
+    </div>
+  </section>
+</main>
 <script>
-  const player = document.querySelector('video');
-  const error = document.getElementById('error');
-  const asset = new URLSearchParams(location.search).get('asset') ?? '';
-  let ending = false;
-  function reportEnding() {
-    const remaining = player.duration - player.currentTime;
-    const visible = !player.error && Number.isFinite(remaining) && remaining >= 0 && remaining <= 90;
-    if (visible === ending) return;
-    ending = visible;
-    window.parent.postMessage({type: 'episode-ending', visible}, location.origin);
+  const $ = id => document.getElementById(id);
+  const video = document.querySelector('video');
+  const controls = document.querySelector('.controls');
+  const params = new URLSearchParams(location.search);
+  const asset = params.get('asset') ?? '';
+  const canAdvance = params.get('next') === '1' && window.parent !== window;
+  const send = type => window.parent.postMessage({type}, location.origin);
+  const timeFormat = seconds => new Date(Math.floor(seconds) * 1000).toISOString().slice(seconds >= 3600 ? 11 : 14, 19);
+  function update() {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    $('seek').max = Math.ceil(duration);
+    $('seek').value = Math.floor(video.currentTime);
+    $('seek').disabled = duration <= 0;
+    $('time').textContent = timeFormat(video.currentTime) + ' / ' + timeFormat(duration);
+    $('seek').setAttribute('aria-valuetext', timeFormat(video.currentTime));
+    $('play').textContent = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
+    $('mute').textContent = video.muted ? 'إلغاء الكتم' : 'كتم';
+    const remaining = duration - video.currentTime;
+    const hideNext = !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
+    if (hideNext && document.activeElement === $('next')) $('play').focus();
+    $('next').hidden = hideNext;
   }
-  for (const event of ['timeupdate', 'durationchange', 'seeking', 'ended', 'error']) {
-    player.addEventListener(event, reportEnding);
+  function seek(time) {
+    if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, time));
   }
-  player.addEventListener('error', () => { error.hidden = false; });
+  $('seek').oninput = event => seek(Number(event.target.value));
+  $('back').onclick = () => seek(video.currentTime - 10);
+  $('forward').onclick = () => seek(video.currentTime + 10);
+  $('play').onclick = () => {
+    if (!video.paused) video.pause();
+    else video.play().catch(() => { $('status').textContent = 'تعذّر بدء التشغيل.'; });
+  };
+  $('mute').onclick = () => { video.muted = !video.muted; };
+  $('full').hidden = !document.fullscreenEnabled;
+  $('full').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await $('stage').requestFullscreen();
+    } catch { $('status').textContent = 'تعذّر فتح ملء الشاشة.'; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    $('full').textContent = document.fullscreenElement ? 'خروج من ملء الشاشة' : 'ملء الشاشة';
+  });
+  $('next').onclick = () => {
+    $('next').disabled = true;
+    $('status').textContent = 'جارٍ حفظ المشاهدة…';
+    send('next-episode-request');
+  };
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'next-episode-error') return;
+    $('next').disabled = false;
+    $('next').focus();
+    $('status').textContent = 'تعذّر حفظ المشاهدة. حاول مجددًا.';
+  });
+  document.addEventListener('keydown', event => {
+    const current = document.activeElement;
+    if (event.key === 'ArrowUp' && current.matches('button')) {
+      if (!$('seek').disabled) $('seek').focus();
+    } else if (event.key === 'ArrowDown' && current === $('seek')) {
+      $('play').focus();
+    } else if (current.matches('button') && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      const buttons = [...controls.querySelectorAll('button:not([hidden]):not(:disabled)')];
+      const step = event.key === 'ArrowLeft' ? 1 : -1;
+      buttons[buttons.indexOf(current) + step]?.focus();
+    } else return;
+    event.preventDefault();
+  });
+  for (const event of ['timeupdate', 'durationchange', 'play', 'pause', 'volumechange', 'seeking', 'ended', 'error']) {
+    video.addEventListener(event, update);
+  }
+  video.addEventListener('error', () => { $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.'; });
+  controls.hidden = false;
+  video.controls = false;
+  update();
+  $('play').focus();
   if (/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
-    player.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
+    video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
   } else {
-    error.hidden = false;
+    $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
   }
 </script>
 </body>

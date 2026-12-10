@@ -49,3 +49,8 @@ ENABLE_VIDEO_MIRROR = true لتفعيل نسخ الفيديو. حد التشغي
 في Actions → Reset anime library اختر main. اختر reset واكتب RESET CATALOG. تنشئ قاعدة البيانات نسخة خاصة من صفوف الأنمي والحلقات وتحفظها مع عملية الحذف في معاملة واحدة.
 لاستعادة آخر نسخة اختر restore واكتب RESTORE CATALOG في الإجراء نفسه. تتطلب الاستعادة كتالوجاً فارغاً بنفس رقم مراجعة إعادة الضبط، وتحافظ على المعرّفات وتواريخ الحلقات. هذه النسخة داخل قاعدة البيانات مخصصة للتراجع عن إعادة الضبط.
 تختبر Project checks عملية إعادة الضبط والاستعادة على قاعدة بيانات مؤقتة عند فتح طلب دمج.
+
+واجهة Vue
+- للتطوير: npm install --prefix frontend ثم npm run dev --prefix frontend.
+- للبناء: npm run build --prefix frontend. ينتج البناء مجلد dist.
+- قبل دمج فرع الواجهة، اختر Settings → Pages → Build and deployment → Source → GitHub Actions لتفعيل نشر dist عبر إجراء Vue site.

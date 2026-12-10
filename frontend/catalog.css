@@ -1,0 +1,42 @@
+:root {
+  --background: #101014;
+  --surface: #1b1b22;
+  --raised: #262631;
+  --line: #393843;
+  --accent: #d6b9ff;
+}
+html { color-scheme: dark; }
+.stream-shell { width: min(100% - 2rem, 88rem); margin-inline: auto; padding-block-end: 3rem; }
+.stream-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; min-height: 4.75rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
+.stream-header nav, .stream-crumbs { display: flex; flex-wrap: wrap; gap: 1rem; }
+.stream-header a, .stream-crumbs a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.stream-brand { font-size: 1.5rem; font-weight: 850; }
+.stream-section { margin-block: 1.75rem; }
+.stream-section h2 { font-size: clamp(1.15rem, 2.3vw, 1.6rem); margin: 0 0 .8rem; }
+.stream-row, .stream-posters { display: grid; gap: .9rem; }
+.stream-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.stream-posters { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
+.stream-tile, .stream-poster { color: var(--text); background: var(--surface); text-decoration: none; border-radius: .8rem; }
+.stream-tile { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; }
+.stream-art { aspect-ratio: 2 / 3; overflow: hidden; border-radius: .8rem .8rem 0 0; background: var(--raised); }
+.stream-art img, .stream-tile img { width: 100%; height: 100%; object-fit: cover; }
+.stream-tile img { object-position: center 28%; }
+.stream-caption { position: absolute; inset: auto 0 0; display: grid; gap: .2rem; padding: 1.8rem .7rem .65rem; background: linear-gradient(transparent,#101014 75%); }
+.stream-caption strong, .stream-poster strong { overflow-wrap: anywhere; }
+.stream-caption span, .stream-poster > span { color: var(--muted); font-size: .85rem; }
+.stream-poster > strong, .stream-poster > span { display: block; padding: .4rem .65rem; }
+.stream-poster > span { padding-top: 0; }
+.stream-tile:hover, .stream-poster:hover { background: var(--raised); }
+.stream-shell :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.stream-toolbar { display: flex; flex-wrap: wrap; gap: .65rem; margin-bottom: .9rem; }
+.stream-toolbar input { min-width: 0; min-height: 44px; flex: 1 1 12rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--text); padding-inline: .75rem; font: inherit; }
+.stream-links { display: grid; gap: .55rem; }
+.stream-entry, .stream-episode { border-radius: .65rem; background: var(--surface); }
+.stream-entry { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--text); text-decoration: none; min-height: 48px; padding: .65rem .85rem; }
+.stream-entry[aria-haspopup="dialog"] { color: var(--background); background: var(--accent); }
+.stream-episode { display: flex; align-items: center; gap: .5rem; padding-inline-end: .5rem; }
+.stream-episode .stream-entry { flex: 1; }
+@media (max-width: 38rem) {
+  .stream-row, .stream-posters { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem; }
+  .stream-header { justify-content: flex-start; }
+}

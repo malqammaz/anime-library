@@ -1,18 +1,10 @@
-:root {
-  --background: #11121a;
-  --surface: #1b1d2a;
-  --raised: #26293b;
-  --line: #434762;
-  --accent: #cbb8ff;
-  --text: #f7f5ff;
-  --muted: #c1c2d6;
-}
+@import './theme.css';
 html { color-scheme: dark; }
 .stream-shell { width: min(100% - 2rem, 88rem); margin-inline: auto; padding-block-end: 3rem; }
 .stream-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; min-height: 4.75rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
 .stream-header nav, .stream-crumbs { display: flex; flex-wrap: wrap; gap: 1rem; }
 .stream-header a, .stream-crumbs a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-.stream-brand { font-size: 1.5rem; font-weight: 850; }
+.stream-brand { gap: .45rem; color: var(--accent); font-size: 1.5rem; font-weight: 850; }
 .stream-section { margin-block: 1.75rem; }
 .stream-section h2 { font-size: clamp(1.15rem, 2.3vw, 1.6rem); margin: 0 0 .8rem; }
 .stream-shell :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
@@ -23,4 +15,4 @@ html { color-scheme: dark; }
 
 .stream-header a.router-link-exact-active { color: var(--accent); }
 .stream-shell main { min-width: 0; }
-.stream-shell :focus-visible { outline-color: #e4d8ff; }
+.stream-shell :focus-visible { outline-color: var(--focus); }

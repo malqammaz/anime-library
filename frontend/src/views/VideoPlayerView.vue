@@ -22,17 +22,18 @@ onMounted(mountVideoPlayer);
 </template>
 
 <style>
+  @import "../theme.css";
 * { box-sizing: border-box; }
-  html, body, #app { margin: 0; height: 100%; background: #090a10; color: #fff; font: 16px system-ui, sans-serif; }
-  main { position: relative; height: 100%; background: #090a10; }
+  html, body, #app { margin: 0; height: 100%; background: var(--background); color: #fff; font: 16px system-ui, sans-serif; }
+  main { position: relative; height: 100%; background: var(--background); }
   video { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .controls { position: absolute; inset: auto 0 0; padding: clamp(.65rem, 2.5vw, 2rem); background: linear-gradient(transparent, #090a10 55%); }
+  .controls { position: absolute; inset: auto 0 0; padding: clamp(.65rem, 2.5vw, 2rem); background: linear-gradient(transparent, var(--background) 55%); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
-  button { padding: .5rem .85rem; min-height: 44px; background: #25283a; border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
+  button { padding: .5rem .85rem; min-height: 44px; background: var(--raised); border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
   button:disabled { opacity: .55; }
-  button:focus-visible, input:focus-visible { outline: 3px solid #cbb8ff; outline-offset: 3px; }
-  #next { background: #cbb8ff; border-color: transparent; color: #171224; font-weight: 700; }
-  #seek { display: block; width: 100%; height: 32px; accent-color: #cbb8ff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+  #next { background: var(--accent); border-color: transparent; color: var(--background); font-weight: 700; }
+  #seek { display: block; width: 100%; height: 32px; accent-color: var(--accent); }
   #time { font-variant-numeric: tabular-nums; margin-inline-start: 0; }
   #status { margin: .35rem 0; }
   #status:empty { display: none; }
@@ -62,8 +63,8 @@ onMounted(mountVideoPlayer);
   .actions #full { margin-left: auto; }
   .actions #time { white-space: nowrap; }
   #seek { appearance: none; background: transparent; cursor: pointer; }
-  #seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, #cbb8ff var(--played, 0%), #ffffff70 var(--played, 0%)); }
-  #seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: #cbb8ff; }
+  #seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--accent) var(--played, 0%), #ffffff70 var(--played, 0%)); }
+  #seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--accent); }
   #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
-  #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: #cbb8ff; }
+  #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--accent); }
 </style>

@@ -45,8 +45,11 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
 <div class="stream-posters">
     <RouterLink v-for="{show,index,count} in posters" :key="animeHref(show,index)" :to="animeHref(show,index)" class="stream-poster" data-tv>
       <div class="stream-art"><img v-if="show.image" :src="show.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.hidden = true"></div>
-      <strong dir="auto">{{ show.title }}</strong>
-      <span>{{ count }} من {{ show.episodes.length }} حلقة</span>
+      <span class="poster-details">
+        <strong dir="auto">{{ show.title }}</strong>
+        <span class="poster-count">{{ count }} من {{ show.episodes.length }} حلقة</span>
+        <progress v-if="count > 0" :value="count" :max="show.episodes.length" aria-label="تقدّم المشاهدة"></progress>
+      </span>
     </RouterLink>
   </div>
 
@@ -55,16 +58,14 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
 </template>
 
 <style scoped>
-.stream-posters { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
-.stream-art { aspect-ratio: 2 / 3; overflow: hidden; border-radius: .8rem .8rem 0 0; background: var(--raised); }
-.stream-art img { width: 100%; height: 100%; object-fit: cover; }
-.stream-poster > strong, .stream-poster > span { display: block; padding: .4rem .65rem; }
-.stream-poster > span { padding-top: 0; }
-.stream-posters { display: grid; gap: .9rem; }
-.stream-poster { color: var(--text); background: var(--surface); text-decoration: none; border-radius: .8rem; }
-.stream-poster { border: 1px solid var(--line); }
-.stream-poster:hover, .stream-poster:focus-visible { background: var(--raised); }
-.stream-poster strong { overflow-wrap: anywhere; }
-.stream-poster > span { color: var(--muted); font-size: .85rem; }
-@media (max-width: 38rem) { .stream-posters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; } }
+.stream-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: clamp(.65rem, 1.6vw, 1.25rem); }
+.stream-poster { display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--surface); text-decoration: none; border: 1px solid var(--line); border-radius: .8rem; }
+.stream-poster:hover, .stream-poster:focus-visible { background: var(--raised); border-color: var(--accent); }
+.stream-art { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .75rem .75rem 0 0; background: linear-gradient(145deg, var(--raised), var(--background)); }
+.stream-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.poster-details { display: flex; flex: 1; flex-direction: column; gap: .4rem; padding: .65rem .75rem .8rem; }
+.poster-details strong { overflow-wrap: anywhere; line-height: 1.4; }
+.poster-count { margin-block-start: auto; padding-block-start: .25rem; color: var(--muted); font-size: .85rem; }
+progress { width: 100%; height: .35rem; accent-color: var(--accent); }
+@media (max-width: 38rem) { .stream-posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

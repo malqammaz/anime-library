@@ -1,18 +1,20 @@
-import {fileURLToPath} from 'node:url';
-import {defineConfig} from 'vite';
-import vue from '@vitejs/plugin-vue';
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 export default defineConfig({
-  root,
   base: './',
   plugins: [vue()],
-  resolve: {alias: {vue: fileURLToPath(new URL('./node_modules/vue/dist/vue.runtime.esm-bundler.js', import.meta.url))}},
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   build: {
     rollupOptions: {
-      input: Object.fromEntries(['index', 'latest-episodes', 'video-player'].map(name => [
-        name, fileURLToPath(new URL('../' + name + '.html', import.meta.url)),
-      ])),
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        latest: fileURLToPath(new URL('./latest-episodes.html', import.meta.url)),
+        player: fileURLToPath(new URL('./video-player.html', import.meta.url)),
+      },
     },
   },
-});
+})

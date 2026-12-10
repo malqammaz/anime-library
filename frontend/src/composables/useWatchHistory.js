@@ -1,5 +1,5 @@
 import {ref, shallowRef} from 'vue';
-import {createSharedWatchHistory} from '../../shared-watch-history.js';
+import {createSharedWatchHistory} from '../../../shared-watch-history.js';
 
 export function useWatchHistory() {
   const watchError = ref('');

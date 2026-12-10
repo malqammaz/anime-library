@@ -1,11 +1,11 @@
 import {computed, nextTick, ref} from 'vue';
-import {episodeKey} from '../../watch-history.js';
+import {episodeKey} from '../../../watch-history.js';
 import {episodeHref} from '../routing.js';
 
 const assetPattern = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
 export const assetOf = link => assetPattern.exec(link.url)?.[1];
 
-export function useEpisodePlayer({anime, route, hash, playerDialog, busy, watched, syncHistory}) {
+export function useEpisodePlayer({anime, route, navigate, playerDialog, busy, watched, syncHistory}) {
   const dialog = computed(() => playerDialog.value?.dialog);
   const frame = computed(() => playerDialog.value?.frame);
   const idle = ref(false);
@@ -63,12 +63,12 @@ export function useEpisodePlayer({anime, route, hash, playerDialog, busy, watche
     const asset = next.links.map(assetOf).find(Boolean);
     if (!asset) {
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      if (playback === current) location.hash = href;
+      if (playback === current) await navigate(href, false);
       return;
     }
+    await navigate(href, true);
+    if (playback !== current || !dialog.value.open) return;
     setPlayback(show, index, position + 1);
-    hash.value = href;
-    location.hash = href;
     event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[position + 2])}, location.origin);
   }
 

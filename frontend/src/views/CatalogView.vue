@@ -4,7 +4,7 @@ import SearchToolbar from '../components/SearchToolbar.vue';
 import {useCollectionFilter} from '../composables/useCollectionFilter.js';
 import EpisodeShelf from '../components/EpisodeShelf.vue';
 import {animeHref} from '../routing.js';
-import {episodeKey} from '../../watch-history.js';
+import {episodeKey} from '../../../watch-history.js';
 
 const props = defineProps({anime: Array, watched: Set});
 const {query, order, filter} = useCollectionFilter();
@@ -36,11 +36,11 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
     <SearchToolbar v-model:query="query" v-model:order="order" placeholder="ابحث عن أنمي…" />
 
 <div class="stream-posters">
-    <a v-for="{show,index,count} in posters" :key="animeHref(show,index)" :href="animeHref(show,index)" class="stream-poster" data-tv>
+    <RouterLink v-for="{show,index,count} in posters" :key="animeHref(show,index)" :to="animeHref(show,index)" class="stream-poster" data-tv>
       <div class="stream-art"><img v-if="show.image" :src="show.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.hidden = true"></div>
       <strong dir="auto">{{ show.title }}</strong>
       <span>{{ count }} من {{ show.episodes.length }} حلقة</span>
-    </a>
+    </RouterLink>
   </div>
 
     <p v-if="!posters.length" role="status">{{ query.trim() ? 'لا توجد نتائج مطابقة.' : 'لا توجد عناصر لعرضها.' }}</p>

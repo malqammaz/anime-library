@@ -1,6 +1,6 @@
 import {ref, shallowRef} from 'vue';
-import {createCatalogDatabase} from '../../catalog-database.js';
-import {normalizeLibrary} from '../../library-data.js';
+import {createCatalogDatabase} from '../../../catalog-database.js';
+import {normalizeLibrary} from '../../../library-data.js';
 
 export function useCatalog() {
   const cacheKey = 'anime-library-v1';

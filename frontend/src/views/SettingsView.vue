@@ -1,40 +1,15 @@
 <script setup>
-import { computed, ref } from 'vue';
-import { currentSession, signIn, signOut } from '../../../supabase-client.js';
+import { computed } from 'vue';
 import { speeds } from '../utils/preferences.js';
 const props = defineProps({ preferences: Object, anime: Array });
-const emit = defineEmits(['preferences', 'session-change']);
+const emit = defineEmits(['preferences']);
 const set = (key, value) => emit('preferences', { [key]: value });
-const session = ref(currentSession()),
-  email = ref(''),
-  password = ref(''),
-  authBusy = ref(false),
-  authStatus = ref('');
-async function login() {
-  authBusy.value = true;
-  authStatus.value = '';
-  try {
-    await signIn(email.value, password.value);
-    session.value = currentSession();
-    emit('session-change');
-  } catch {
-    authStatus.value = 'تعذّر تسجيل الدخول. تحقق من البيانات.';
-  } finally {
-    password.value = '';
-    authBusy.value = false;
-  }
-}
-async function logout() {
-  await signOut();
-  session.value = null;
-  emit('session-change');
-}
 const saved = computed(() => props.preferences.dismissed.length);
 </script>
 <template>
   <section class="settings">
     <h1 tabindex="-1">الإعدادات</h1>
-    <p>تُحفظ تفضيلات الواجهة والمشغّل على هذا الجهاز.</p>
+    <p>تتم مزامنة التفضيلات والمفضلة تلقائياً عبر جميع الأجهزة دون تسجيل دخول.</p>
     <div class="settings-group">
       <h2>التشغيل</h2>
       <label class="setting-row"
@@ -99,37 +74,6 @@ const saved = computed(() => props.preferences.dismissed.length);
         </button>
       </div>
     </div>
-    <div class="settings-group">
-      <h2>الوصول الخاص (اختياري)</h2>
-      <p>
-        للمكتبات التي فُعّل فيها تقييد كتابة سجل المشاهدة، استخدم حساب Supabase المشترك المصرّح له.
-      </p>
-      <div v-if="session" class="setting-row">
-        <span dir="auto">{{ session.email }}</span
-        ><button class="ui-button" @click="logout" data-tv>تسجيل الخروج</button>
-      </div>
-      <form v-else @submit.prevent="login" class="auth-form">
-        <label
-          >البريد الإلكتروني<input
-            v-model="email"
-            type="email"
-            autocomplete="username"
-            required
-            dir="ltr"
-            data-tv /></label
-        ><label
-          >كلمة المرور<input
-            v-model="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            data-tv /></label
-        ><button class="ui-button primary" :disabled="authBusy" type="submit" data-tv>
-          تسجيل الدخول
-        </button>
-      </form>
-      <p v-if="authStatus" role="status">{{ authStatus }}</p>
-    </div>
   </section>
 </template>
 <style scoped>
@@ -167,21 +111,5 @@ const saved = computed(() => props.preferences.dismissed.length);
   background: var(--raised);
   color: var(--text);
   border: 1px solid var(--line);
-}
-.auth-form {
-  display: grid;
-  gap: 0.75rem;
-}
-.auth-form label {
-  display: grid;
-  gap: 0.35rem;
-}
-.auth-form input {
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
-  padding: 0.7rem;
-  min-height: 44px;
 }
 </style>

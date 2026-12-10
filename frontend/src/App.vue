@@ -16,6 +16,7 @@ const { watchError, watched, busy, watchReady, syncHistory } = useWatchHistory()
 const { records, refresh: refreshProgress, receive: receiveProgress } = useProgressSummary();
 const {
   preferences,
+  preferenceError,
   save: savePreferences,
   toggleFavorite,
   dismiss,
@@ -145,6 +146,7 @@ onUnmounted(() => {
       </h1>
       <div v-if="catalogError" class="notice" role="status">{{ catalogError }} <button type="button" class="ui-button" @click="loadCatalog" data-tv>إعادة المحاولة</button></div>
       <p v-if="watchError" class="notice" role="status">{{ watchError }}</p>
+      <p v-if="preferenceError" class="notice" role="status">{{ preferenceError }}</p>
       <div
         v-if="
           currentRoute.name !== 'settings' &&
@@ -210,7 +212,6 @@ onUnmounted(() => {
             :preferences="preferences"
             :anime="library.anime"
             @preferences="savePreferences"
-            @session-change="refreshAll"
           />
           <component
             v-else-if="episode"

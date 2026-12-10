@@ -28,8 +28,10 @@ jobs:
           node-version: '24'
       - name: Verify frontend progress presentation
         run: node --test tools/progress-presentation.test.mjs tools/player-controls.test.mjs
-      - name: Verify stable watch history and optional write protection
+      - name: Verify stable watch history
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/watch-history-v3.test.sql
+      - name: Verify shared preferences without authentication
+        run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/shared-preferences.test.sql
       - name: Verify V3 utilities
         run: node --test tools/v3.test.mjs
       - name: Install frontend dependencies

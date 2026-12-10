@@ -2,7 +2,7 @@ import { createEpisodeProgress } from './episodeProgress.js';
 import { cacheProgress, readCachedProgress, formatTime } from './progressSummary.js';
 import { mountPlayerExtras } from './playerExtras.js';
 import { createAutoAdvance } from './autoAdvance.js';
-import { readPreferences, updatePreferences, speeds } from '../utils/preferences.js';
+import { readPreferences, updatePreferences, syncPreferences, subscribePreferences, speeds } from '../utils/preferences.js';
 
 export function mountVideoPlayer() {
   const $ = (id) => document.getElementById(id);
@@ -76,10 +76,12 @@ export function mountVideoPlayer() {
   $('mute').onclick = () => {
     video.muted = !video.muted;
     if (!video.muted && video.volume === 0) video.volume = 0.5;
+    updatePreferences({ volume: video.volume, muted: video.muted });
   };
   $('volume').oninput = (event) => {
     video.volume = Number(event.target.value);
     video.muted = video.volume === 0;
+    updatePreferences({ volume: video.volume, muted: video.muted });
   };
   const initialPreferences = readPreferences();
   video.volume = initialPreferences.volume;
@@ -87,6 +89,7 @@ export function mountVideoPlayer() {
   video.playbackRate = initialPreferences.speed;
   $('speed').onclick = () => {
     video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length];
+    updatePreferences({ speed: video.playbackRate });
   };
   function updateAudio() {
     const muted = video.muted || video.volume === 0;
@@ -96,11 +99,21 @@ export function mountVideoPlayer() {
     $('volume').value = muted ? 0 : video.volume;
     $('speed').textContent = video.playbackRate + '×';
     $('speed').setAttribute('aria-label', 'سرعة التشغيل ' + video.playbackRate + '×');
-    updatePreferences({ volume: video.volume, muted: video.muted, speed: video.playbackRate });
+
   }
   video.addEventListener('volumechange', updateAudio);
   video.addEventListener('ratechange', updateAudio);
   updateAudio();
+  const applySharedPreferences = (value) => {
+    video.volume = value.volume;
+    video.muted = value.muted;
+    video.playbackRate = value.speed;
+    updateAudio();
+    autoAdvance.update();
+  };
+  const unsubscribePreferences = subscribePreferences(applySharedPreferences);
+  window.addEventListener('pagehide', unsubscribePreferences);
+  void syncPreferences();
   for (const event of ['waiting', 'stalled', 'seeking'])
     video.addEventListener(event, () => {
       $('buffering').hidden = false;

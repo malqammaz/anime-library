@@ -1,5 +1,6 @@
 <script setup>
-defineProps({label: String, entries: Array, episodeHref: Function});
+import {episodeHref} from '../routing.js';
+defineProps({label: String, entries: Array});
 </script>
 
 <template>
@@ -13,3 +14,16 @@ defineProps({label: String, entries: Array, episodeHref: Function});
             </div>
           </section>
 </template>
+
+<style scoped>
+.stream-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.stream-tile { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; }
+.stream-tile img { object-position: center 28%; }
+.stream-caption { position: absolute; inset: auto 0 0; display: grid; gap: .2rem; padding: 1.8rem .7rem .65rem; background: linear-gradient(transparent,#101014 75%); }
+.stream-row { display: grid; gap: .9rem; }
+.stream-tile { color: var(--text); background: var(--surface); text-decoration: none; border-radius: .8rem; }
+.stream-tile img { width: 100%; height: 100%; object-fit: cover; }
+.stream-caption strong { overflow-wrap: anywhere; }
+.stream-caption span { color: var(--muted); font-size: .85rem; }
+@media (max-width: 38rem) { .stream-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; } }
+</style>

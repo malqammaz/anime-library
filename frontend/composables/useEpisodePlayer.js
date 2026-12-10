@@ -1,12 +1,13 @@
-import {nextTick, ref} from 'vue';
+import {computed, nextTick, ref} from 'vue';
 import {episodeKey} from '../../watch-history.js';
+import {episodeHref} from '../routing.js';
 
 const assetPattern = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
 export const assetOf = link => assetPattern.exec(link.url)?.[1];
 
-export function useEpisodePlayer({anime, route, hash, query, episodeHref, busy, watched, syncHistory}) {
-  const dialog = ref(null);
-  const frame = ref(null);
+export function useEpisodePlayer({anime, route, hash, playerDialog, busy, watched, syncHistory}) {
+  const dialog = computed(() => playerDialog.value?.dialog);
+  const frame = computed(() => playerDialog.value?.frame);
   const idle = ref(false);
   const playerUrl = ref('');
   let playback;
@@ -67,10 +68,9 @@ export function useEpisodePlayer({anime, route, hash, query, episodeHref, busy, 
     }
     setPlayback(show, index, position + 1);
     hash.value = href;
-    query.value = '';
     location.hash = href;
     event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[position + 2])}, location.origin);
   }
 
-  return {dialog, frame, idle, playerUrl, openPlayer, closePlayer, showControls, playerMessage};
+  return {dialog, idle, playerUrl, openPlayer, closePlayer, showControls, playerMessage};
 }

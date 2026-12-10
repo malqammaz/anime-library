@@ -1,5 +1,7 @@
 import {createEpisodeProgress} from './episodeProgress.js';
-import {cacheProgress,readCachedProgress} from './progressSummary.js';
+import {cacheProgress,readCachedProgress,formatTime} from './progressSummary.js';
+import {createAutoAdvance} from './autoAdvance.js';
+import {readPreferences,updatePreferences,speeds} from '../utils/preferences.js';
 
 export function mountVideoPlayer() {
   const $ = id => document.getElementById(id);
@@ -23,64 +25,21 @@ export function mountVideoPlayer() {
   let canAdvance = params.get('next') === '1' && window.parent !== window;
   const nextButton = $('next');
   const countdown = $('next-countdown');
-  let advanceTimer;
-  let autoAdvanceCancelled = false;
-
-  function stopCountdown() {
-    clearInterval(advanceTimer);
-    advanceTimer = undefined;
-    countdown.hidden = true;
-  }
-
-  function cancelAutoAdvance() {
-    if (nextButton.hidden) return;
-    autoAdvanceCancelled = true;
-    stopCountdown();
-  }
-
-  function cancelVisibleCountdown() {
-    if (advanceTimer === undefined || countdown.hidden) return;
-    cancelAutoAdvance();
-  }
-
-  function canCountDown() {
-    return !loadingVideo && !nextButton.hidden && !nextButton.disabled &&
-      !autoAdvanceCancelled && (!video.paused || video.ended) && !video.seeking;
-  }
-
-  function updateCountdown() {
-    if (!canCountDown()) {
-      stopCountdown();
-      return;
-    }
-    if (advanceTimer !== undefined) return;
-    const deadline = performance.now() + 10_000;
-    countdown.textContent = '10';
-    countdown.hidden = false;
-    advanceTimer = setInterval(() => {
-      const seconds = Math.ceil((deadline - performance.now()) / 1000);
-      if (seconds > 0) countdown.textContent = String(seconds);
-      else if (canCountDown()) nextButton.click();
-      else stopCountdown();
-    }, 200);
-  }
-
+  const autoAdvance=createAutoAdvance({
+    eligible:()=>!loadingVideo&&!nextButton.hidden&&!nextButton.disabled&&(!video.paused||video.ended)&&!video.seeking,
+    visible:()=>!nextButton.hidden,countdown,advance:()=>nextButton.click(),
+    seconds:()=>readPreferences().countdown,enabled:()=>readPreferences().autoAdvance,
+    now:()=>performance.now(),schedule:setInterval,cancelTimer:clearInterval
+  });
   const send = type => window.parent.postMessage({type}, location.origin);
-  function timeFormat(seconds) {
-    const total = Math.max(0, Math.floor(seconds));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor(total / 60) % 60;
-    const remainder = String(total % 60).padStart(2, '0');
-    return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${remainder}` : `${minutes}:${remainder}`;
-  }
   function update() {
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     $('seek').max = Math.ceil(duration);
     $('seek').value = Math.floor(video.currentTime);
     $('seek').style.setProperty('--played', (duration ? Math.min(100, video.currentTime / duration * 100) : 0) + '%');
     $('seek').disabled = duration <= 0;
-    $('time').textContent = timeFormat(video.currentTime) + ' / ' + timeFormat(duration);
-    $('seek').setAttribute('aria-valuetext', timeFormat(video.currentTime));
+    $('time').textContent = formatTime(video.currentTime) + ' / ' + formatTime(duration);
+    $('seek').setAttribute('aria-valuetext', formatTime(video.currentTime));
     $('play').setAttribute('aria-pressed', String(!video.paused));
     $('play').title = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
     $('play').setAttribute('aria-label', $('play').title);
@@ -88,7 +47,7 @@ export function mountVideoPlayer() {
     const hideNext = loadingVideo || !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
     if (hideNext && document.activeElement === $('next')) $('play').focus();
     nextButton.hidden = hideNext;
-    updateCountdown();
+    autoAdvance.update();
   }
   function seek(time) {
     if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, time));
@@ -99,7 +58,8 @@ export function mountVideoPlayer() {
   $('restart').onclick = () => seek(0);
   $('mute').onclick = () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = .5; };
   $('volume').oninput = event => { video.volume = Number(event.target.value); video.muted = video.volume === 0; };
-  const speeds = [.75,1,1.25,1.5,2];
+  const initialPreferences=readPreferences();
+  video.volume=initialPreferences.volume;video.muted=initialPreferences.muted;video.playbackRate=initialPreferences.speed;
   $('speed').onclick = () => { video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length]; };
   function updateAudio() {
     const muted = video.muted || video.volume === 0;
@@ -109,6 +69,7 @@ export function mountVideoPlayer() {
     $('volume').value = muted ? 0 : video.volume;
     $('speed').textContent = video.playbackRate + '×';
     $('speed').setAttribute('aria-label', 'سرعة التشغيل ' + video.playbackRate + '×');
+    updatePreferences({volume:video.volume,muted:video.muted,speed:video.playbackRate});
   }
   video.addEventListener('volumechange', updateAudio);
   video.addEventListener('ratechange', updateAudio);
@@ -131,8 +92,8 @@ export function mountVideoPlayer() {
     }
   }
   const stage = $('stage');
-  stage.addEventListener('pointermove', cancelVisibleCountdown);
-  stage.addEventListener('pointerdown', cancelVisibleCountdown);
+  stage.addEventListener('pointermove', autoAdvance.cancelVisible);
+  stage.addEventListener('pointerdown', autoAdvance.cancelVisible);
   for (const interaction of ['pointermove', 'pointerdown', 'focusin', 'input']) {
     stage.addEventListener(interaction, showControls);
   }
@@ -158,7 +119,7 @@ export function mountVideoPlayer() {
     $('full').setAttribute('aria-label', $('full').title);
   });
   nextButton.onclick = () => {
-    cancelAutoAdvance();
+    autoAdvance.cancel();
     nextButton.disabled = true;
     $('status').textContent = 'جارٍ حفظ المشاهدة…';
     send('next-episode-request');
@@ -167,8 +128,7 @@ export function mountVideoPlayer() {
     if (event.origin !== location.origin || event.source !== window.parent) return;
     if (event.data?.type === 'show-player-controls') { showControls(); return; }
     if (event.data?.type === 'play-next-episode') {
-      stopCountdown();
-      autoAdvanceCancelled = false;
+      autoAdvance.reset();
       canAdvance = event.data.next === true;
       $('next').disabled = false;
       $('next').hidden = true;
@@ -186,7 +146,7 @@ export function mountVideoPlayer() {
   });
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    cancelVisibleCountdown();
+    autoAdvance.cancelVisible();
     showControls();
     const current = document.activeElement;
     if (current === $('volume') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -223,6 +183,7 @@ export function mountVideoPlayer() {
   for (const event of ['pause', 'seeked', 'ended']) video.addEventListener(event, savePosition);
   video.addEventListener('ended',()=>{if(!loadingVideo&&currentProgressKey&&window.parent!==window)window.parent.postMessage({type:'episode-finished',key:currentProgressKey},location.origin);});
   window.addEventListener('pagehide', savePosition);
+  window.addEventListener('online',()=>progress.retry?.());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') savePosition();
   });

@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createAutoAdvance} from '../frontend/src/player/autoAdvance.js';
+import {formatTime} from '../frontend/src/player/progressSummary.js';
 
 const source=readFileSync(new URL('../frontend/src/player/mountVideoPlayer.js',import.meta.url),'utf8')
   .replace(/^import .*\n/gm,'').replace('export function mountVideoPlayer()','function mountVideoPlayer()');
-const mount=new Function('document','window','location','performance','setInterval','clearInterval','setTimeout','clearTimeout','createEpisodeProgress','cacheProgress','readCachedProgress',source+'\nmountVideoPlayer();');
+const mount=new Function('document','window','location','performance','setInterval','clearInterval','setTimeout','clearTimeout','createEpisodeProgress','cacheProgress','readCachedProgress','formatTime','createAutoAdvance','readPreferences','updatePreferences','speeds',source+'\nmountVideoPlayer();');
 
 async function fixture(hasNext=true) {
   let now=0,id=0;
@@ -28,7 +30,7 @@ async function fixture(hasNext=true) {
   function schedule(f,ms,repeat){const k=++id;timers.set(k,{f,ms,repeat,at:now+ms});return k}
   function clear(k){timers.delete(k)}
   function tick(ms){const end=now+ms;for(;;){const item=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!item||item[1].at>end)break;const [k,t]=item;now=t.at;if(t.repeat)t.at+=t.ms;else timers.delete(k);t.f()}now=end}
-  mount(doc,win,location,{now:()=>now},(f,ms)=>schedule(f,ms,true),clear,(f,ms)=>schedule(f,ms,false),clear,()=>({open:async()=>0,save:(...args)=>saves.push(args)}),()=>{},()=>({}));
+  mount(doc,win,location,{now:()=>now},(f,ms)=>schedule(f,ms,true),clear,(f,ms)=>schedule(f,ms,false),clear,()=>({open:async()=>0,save:(...args)=>saves.push(args)}),()=>{},()=>({}),formatTime,createAutoAdvance,()=>({autoAdvance:true,countdown:10,volume:1,muted:false,speed:1}),()=>{},[.75,1,1.25,1.5,2]);
   await Promise.resolve();video.emit('loadedmetadata');
   return {els,video,tick,saves,enter(t=1110){video.currentTime=t;video.emit('timeupdate')},move(){els.stage.emit('pointermove')},
     count(){return els['next-countdown'].textContent},visible(){return !els['next-countdown'].hidden},

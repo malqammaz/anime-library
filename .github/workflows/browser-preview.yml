@@ -27,7 +27,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x192232:s=960x540:r=12:d=120" -vf "drawbox=x=50:y=50:w=860:h=440:color=0x303b52:t=3,drawbox=x=0:y=420:w=960:h=120:color=0x10131a:t=fill,drawtext=text='PLAYBACK TEST - SAMPLE VIDEO':fontcolor=white:fontsize=32:x=(w-tw)/2:y=(h-th)/2,drawtext=text='%{pts\\:hms}':fontcolor=white:fontsize=25:x=(w-tw)/2:y=465" -c:v libx264 -pix_fmt yuv420p -preset ultrafast -movflags +faststart browser-preview/fixture.mp4
       - name: Record and test Vue pages
         run: |
-          npm exec --prefix frontend -- vite preview --host 127.0.0.1 --port 4173 > /tmp/anime-preview.log 2>&1 &
+          (cd frontend && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173) > /tmp/anime-preview.log 2>&1 &
           node tools/browser-preview.mjs
       - name: Upload screenshots and recording
         if: always()

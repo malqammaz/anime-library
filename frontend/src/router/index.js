@@ -15,7 +15,7 @@ if (forwarded) {
   }
 } else {
   const legacy = url.hash.replace(/^#\/?/, '/')
-  if (/^\/(?:anime(?:-id)?\/|latest$)/.test(legacy)) {
+  if (/^\/(?:anime(?:-id)?\/)/.test(legacy)) {
     history.replaceState(history.state, '', base + legacy.slice(1) + url.search)
   }
 }
@@ -26,7 +26,6 @@ const router = createRouter({
     { path: '/', name: 'home', component: CatalogView },
     { path: '/anime/:index', alias: '/anime-id/:index', name: 'series', component: series },
     { path: '/anime/:index/episode/:episode', alias: '/anime-id/:index/episode/:episode', name: 'episode', component: episode },
-    { path: '/latest', name: 'latest', component: () => import('../views/LatestEpisodesView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

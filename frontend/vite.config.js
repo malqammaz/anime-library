@@ -12,7 +12,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
-        latest: fileURLToPath(new URL('./latest-episodes.html', import.meta.url)),
         player: fileURLToPath(new URL('./video-player.html', import.meta.url)),
       },
     },

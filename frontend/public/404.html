@@ -7,7 +7,7 @@
   <script>
     const base = '/anime-library/';
     const path = location.pathname.slice(base.length);
-    if (location.pathname.startsWith(base) && /^(?:anime(?:-id)?\/[0-9]+(?:\/episode\/[^/]+)?|latest)\/?$/.test(path)) {
+    if (location.pathname.startsWith(base) && /^(?:anime(?:-id)?\/[0-9]+(?:\/episode\/[^/]+)?)\/?$/.test(path)) {
       const target = new URL(base, location.origin);
       target.searchParams.set('__route', location.pathname + location.search + location.hash);
       location.replace(target);

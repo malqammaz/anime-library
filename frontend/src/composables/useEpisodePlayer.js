@@ -2,6 +2,7 @@ import {ref, watch} from 'vue';
 import {useRouter} from 'vue-router';
 import {episodeKey} from '../../../watch-history.js';
 import {episodeHref} from '../routing.js';
+import {progressKey} from '../player/episodeProgress.js';
 
 const assetPattern = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
 const assetOf = link => assetPattern.exec(link.url)?.[1];
@@ -18,7 +19,7 @@ export function useEpisodePlayer({anime, episode, route, busy, watched, syncHist
     const asset = item?.links.map(assetOf).find(Boolean);
     const hasNext = Boolean(anime.value?.episodes[route.value.ei + 1]);
     playerUrl.value = asset ? import.meta.env.BASE_URL + 'video-player.html?' +
-      new URLSearchParams({asset, next: hasNext ? '1' : '0'}) : '';
+      new URLSearchParams({asset, next: hasNext ? '1' : '0', progress: progressKey(anime.value, item, episodeKey)}) : '';
   }, {immediate: true});
 
   async function playerMessage(event) {
@@ -44,7 +45,7 @@ export function useEpisodePlayer({anime, episode, route, busy, watched, syncHist
       const navigationFailure = await router.push(episodeHref(show, ai, next, ei + 1));
       if (navigationFailure && episode.value === current) { failure(); return; }
       if (asset && episode.value === next && event.source === frame.value?.contentWindow) {
-        event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[ei + 2])}, location.origin);
+        event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[ei + 2]), progress: progressKey(show, next, episodeKey)}, location.origin);
       }
     } finally {
       pendingEpisode = undefined;

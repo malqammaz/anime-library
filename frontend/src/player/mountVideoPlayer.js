@@ -28,6 +28,11 @@ export function mountVideoPlayer() {
     stopCountdown();
   }
 
+  function cancelVisibleCountdown() {
+    if (advanceTimer === undefined || countdown.hidden) return;
+    cancelAutoAdvance();
+  }
+
   function updateCountdown() {
     if (nextButton.hidden || nextButton.disabled || autoAdvanceCancelled || video.paused || video.seeking) {
       stopCountdown();
@@ -90,8 +95,8 @@ export function mountVideoPlayer() {
     }
   }
   const stage = $('stage');
-  stage.addEventListener('pointermove', cancelAutoAdvance);
-  stage.addEventListener('pointerdown', cancelAutoAdvance);
+  stage.addEventListener('pointermove', cancelVisibleCountdown);
+  stage.addEventListener('pointerdown', cancelVisibleCountdown);
   for (const interaction of ['pointermove', 'pointerdown', 'focusin', 'input']) {
     stage.addEventListener(interaction, showControls);
   }
@@ -144,7 +149,7 @@ export function mountVideoPlayer() {
   });
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    cancelAutoAdvance();
+    cancelVisibleCountdown();
     showControls();
     const current = document.activeElement;
     if (event.code === 'Space') {

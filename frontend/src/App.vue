@@ -56,7 +56,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <SiteIntro v-if="home" />
+  <SiteIntro />
   <a class="skip-link" href="#main" @click.prevent="$refs.heading.focus()">انتقل إلى المحتوى</a>
   <div class="stream-shell" @keydown="moveFocus">
     <header class="stream-header">

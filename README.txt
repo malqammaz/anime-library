@@ -55,3 +55,7 @@ ENABLE_VIDEO_MIRROR = true لتفعيل نسخ الفيديو. حد التشغي
 - للبناء: npm run build --prefix frontend. ينتج البناء مجلد frontend/dist.
 - ينشر GitHub Actions واجهة Vue إلى GitHub Pages عند التحديث على main.
 - ملفات الواجهة في frontend/src. مسارات الصفحات في router/index.js، وتبقى روابط الحلقات القديمة صالحة.
+
+استئناف التشغيل
+- نفّذ supabase/episode-progress.sql في SQL Editor قبل نشر ميزة استئناف التشغيل.
+- يحفظ المشغّل وقت التشغيل في Supabase كل عشر ثوانٍ وعند الإيقاف المؤقت أو نقل موضع التشغيل. الموضع مشترك بين زوار المكتبة مثل سجل المشاهدة.

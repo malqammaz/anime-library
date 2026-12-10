@@ -19,3 +19,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify reset and restore on disposable PostgreSQL
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/catalog-recovery.test.sql
+      - name: Verify episode progress on disposable PostgreSQL
+        run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/episode-progress.test.sql

@@ -1,9 +1,15 @@
+import {createEpisodeProgress} from './episodeProgress.js';
+
 export function mountVideoPlayer() {
   const $ = id => document.getElementById(id);
   const video = document.querySelector('video');
   const controls = document.querySelector('.controls');
   const params = new URLSearchParams(location.search);
   const asset = params.get('asset') ?? '';
+  const progress = createEpisodeProgress();
+  let loadingVideo = true;
+  let lastSaveAt = 0;
+  let loadToken = 0;
   let canAdvance = params.get('next') === '1' && window.parent !== window;
   const nextButton = $('next');
   const countdown = $('next-countdown');
@@ -127,7 +133,8 @@ export function mountVideoPlayer() {
       $('next').hidden = true;
       $('status').textContent = '';
       $('play').focus();
-      loadVideo(event.data.asset);
+      savePosition();
+      void loadVideo(event.data.asset, event.data.progress);
       return;
     }
     if (event.data?.type !== 'next-episode-error') return;
@@ -160,13 +167,41 @@ export function mountVideoPlayer() {
   video.controls = false;
   update();
   stage.focus();
-  function loadVideo(asset) {
-    if (/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
-      video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
-      video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لبدء الحلقة.'; });
-    } else {
-      $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
-    }
+  function savePosition() {
+    if (!loadingVideo && video.readyState >= 1) progress.save(video.currentTime);
   }
-  loadVideo(asset);
+
+  video.addEventListener('timeupdate', () => {
+    if (performance.now() - lastSaveAt < 10_000) return;
+    lastSaveAt = performance.now();
+    savePosition();
+  });
+  for (const event of ['pause', 'seeked', 'ended']) video.addEventListener(event, savePosition);
+  window.addEventListener('pagehide', savePosition);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') savePosition();
+  });
+
+  async function loadVideo(asset, key) {
+    const token = ++loadToken;
+    loadingVideo = true;
+    video.pause();
+    if (!/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
+      $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
+      return;
+    }
+
+    const saved = await progress.open(key);
+    if (token !== loadToken) return;
+    video.addEventListener('loadedmetadata', () => {
+      if (token !== loadToken) return;
+      if (saved > 0 && saved < video.duration - 3) video.currentTime = saved;
+      loadingVideo = false;
+      lastSaveAt = performance.now();
+      video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لبدء الحلقة.'; });
+    }, {once: true});
+    video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
+  }
+  video.autoplay = false;
+  void loadVideo(asset, params.get('progress'));
 }

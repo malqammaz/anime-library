@@ -16,7 +16,7 @@ defineProps({label: String, entries: Array});
 </template>
 
 <style scoped>
-.stream-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); }
+.stream-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
 .stream-tile { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; }
 .stream-tile img { object-position: center 28%; }
 .stream-caption { position: absolute; inset: auto 0 0; display: grid; gap: .2rem; padding: 1.8rem .7rem .65rem; background: linear-gradient(transparent, #0c0b0c 68%); }

@@ -1,18 +1,14 @@
 <script setup>
 import {onMounted, ref} from 'vue';
+import {useRouter} from 'vue-router';
 
 const visible = ref(false);
+const router = useRouter();
 const icon = import.meta.env.BASE_URL + 'site-icon.svg';
-onMounted(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  try {
-    const key = 'anime-library-intro-v1';
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, '1');
-    visible.value = true;
-  } catch {
-    // Keep the page available when session storage is blocked.
-  }
+onMounted(async () => {
+  await router.isReady();
+  if (router.currentRoute.value.name !== 'home' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  visible.value = true;
 });
 </script>
 
@@ -37,7 +33,7 @@ onMounted(() => {
   color: var(--text);
   font-size: 1.8rem;
   font-weight: 800;
-  animation: clear-intro .9s ease both;
+  animation: clear-intro 4s ease both;
 }
 .site-intro img { animation: reveal-icon .6s cubic-bezier(.2,.75,.2,1) both; }
 @keyframes reveal-icon {
@@ -45,7 +41,7 @@ onMounted(() => {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes clear-intro {
-  0%, 68% { opacity: 1; }
+  0%, 88% { opacity: 1; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .site-intro { display: none; } }

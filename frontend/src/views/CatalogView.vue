@@ -58,7 +58,7 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
 </template>
 
 <style scoped>
-.stream-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: clamp(.65rem, 1.6vw, 1.25rem); }
+.stream-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: clamp(.65rem, 1.6vw, 1.25rem); }
 .stream-poster { display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--surface); text-decoration: none; border: 1px solid var(--line); border-radius: .8rem; }
 .stream-poster:hover, .stream-poster:focus-visible { background: var(--raised); border-color: var(--accent); }
 .stream-art { position: relative; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .75rem .75rem 0 0; background: linear-gradient(145deg, var(--raised), var(--background)); }

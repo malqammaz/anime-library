@@ -38,7 +38,7 @@ const saved = computed(() => props.preferences.dismissed.length);
           max="1"
           step=".05"
           :value="preferences.volume"
-          @input="set('volume', Number($event.target.value))"
+          @change="set('volume', Number($event.target.value))"
           data-tv
       /></label>
       <label class="setting-row"

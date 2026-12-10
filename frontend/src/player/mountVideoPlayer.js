@@ -81,8 +81,8 @@ export function mountVideoPlayer() {
   $('volume').oninput = (event) => {
     video.volume = Number(event.target.value);
     video.muted = video.volume === 0;
-    updatePreferences({ volume: video.volume, muted: video.muted });
   };
+  $('volume').onchange = () => updatePreferences({ volume: video.volume, muted: video.muted });
   const initialPreferences = readPreferences();
   video.volume = initialPreferences.volume;
   video.muted = initialPreferences.muted;

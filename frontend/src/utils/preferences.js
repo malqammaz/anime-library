@@ -19,8 +19,8 @@ export function normalizePreferences(input = {}) {
   if (!input || typeof input !== 'object') input = {};
   const strings = (x) =>
     Array.isArray(x) ? [...new Set(x.filter((s) => typeof s === 'string'))] : [];
-  const segments = {};
-  if (input.segments && typeof input.segments === 'object')
+  const segments = Object.create(null);
+  if (input.segments && typeof input.segments === 'object' && !Array.isArray(input.segments))
     for (const [key, value] of Object.entries(input.segments)) {
       if (!Array.isArray(value)) continue;
       segments[key] = value

@@ -32,7 +32,7 @@ onMounted(mountVideoPlayer);
   button { padding: .5rem .85rem; min-height: 44px; background: var(--raised); border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
   button:disabled { opacity: .55; }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-  #next { background: var(--accent); border-color: transparent; color: var(--background); font-weight: 700; }
+  #next { background: var(--accent); border-color: transparent; color: #fff; font-weight: 700; }
   #seek { display: block; width: 100%; height: 32px; accent-color: var(--accent); }
   #time { font-variant-numeric: tabular-nums; margin-inline-start: 0; }
   #status { margin: .35rem 0; }
@@ -68,5 +68,6 @@ onMounted(mountVideoPlayer);
   #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
   #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--accent); }
   #stage.cursor-idle, #stage.cursor-idle * { cursor: none; }
-  #next-countdown:not([hidden]) { min-width: 1.5rem; font-variant-numeric: tabular-nums; text-align: center; }
+  #next-countdown:not([hidden]) { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 .35rem; border-radius: .45rem; background: transparent; font-variant-numeric: tabular-nums; font-weight: 800; }
+  #next-countdown[hidden] { display: none; }
 </style>

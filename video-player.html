@@ -22,11 +22,16 @@
   #stage:focus { outline: none; }
   .controls { padding-block-start: 2.5rem; background: linear-gradient(transparent, rgba(9,10,16,.95)); transition: opacity .18s ease; }
   .controls.idle { opacity: 0; pointer-events: none; }
-  #next { position: absolute; inset-inline-end: clamp(.65rem, 2.5vw, 2rem); bottom: 7rem; }
+  #next { position: absolute; right: clamp(.65rem, 2.5vw, 2rem); bottom: 7rem; }
   #stage:has(.controls.idle) #next { bottom: 1.25rem; }
   #status { position: absolute; top: 1rem; inset-inline: 1rem; width: fit-content; padding: .55rem .85rem; background: #191b28; border-radius: .65rem; }
   #time { color: #dedfeb; font-size: .875rem; }
   @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
+  .icon-button { display: inline-grid; place-items: center; width: 44px; padding: 0; }
+  #play[aria-pressed="true"] .play-symbol, #play[aria-pressed="false"] .pause-symbol,
+  #full[aria-pressed="true"] .enter-symbol, #full[aria-pressed="false"] .exit-symbol,
+  .icon-button[hidden] { display: none; }
+  #next:not([hidden]) { display: inline-flex; align-items: center; gap: .55rem; direction: ltr; }
 </style>
 </head>
 <body>
@@ -35,12 +40,12 @@
   <section class="controls" aria-label="أدوات التشغيل" hidden>
     <input id="seek" type="range" min="0" max="0" value="0" step="1" dir="ltr" aria-label="موضع التشغيل">
     <div class="actions">
-      <button id="play" type="button">تشغيل</button>
-      <button id="full" type="button">ملء الشاشة</button>
+      <button id="play" class="icon-button" type="button" aria-pressed="false" aria-label="تشغيل" title="تشغيل"><svg class="play-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg><svg class="pause-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+      <button id="full" class="icon-button" type="button" aria-pressed="false" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="enter-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg><svg class="exit-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5"/></svg></button>
       <span id="time" dir="ltr">0:00 / 0:00</span>
     </div>
   </section>
-  <button id="next" type="button" hidden>الحلقة التالية ←</button>
+  <button id="next" type="button" hidden><span dir="rtl">الحلقة التالية</span><svg class="next-arrow" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
   <p id="status" role="status"></p>
 </main>
 <script>
@@ -59,7 +64,9 @@
     $('seek').disabled = duration <= 0;
     $('time').textContent = timeFormat(video.currentTime) + ' / ' + timeFormat(duration);
     $('seek').setAttribute('aria-valuetext', timeFormat(video.currentTime));
-    $('play').textContent = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
+    $('play').setAttribute('aria-pressed', String(!video.paused));
+    $('play').title = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
+    $('play').setAttribute('aria-label', $('play').title);
     const remaining = duration - video.currentTime;
     const hideNext = !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
     if (hideNext && document.activeElement === $('next')) $('play').focus();
@@ -101,7 +108,9 @@
     } catch { $('status').textContent = 'تعذّر فتح ملء الشاشة.'; }
   };
   document.addEventListener('fullscreenchange', () => {
-    $('full').textContent = document.fullscreenElement ? 'خروج من ملء الشاشة' : 'ملء الشاشة';
+    $('full').setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+    $('full').title = document.fullscreenElement ? 'خروج من ملء الشاشة' : 'ملء الشاشة';
+    $('full').setAttribute('aria-label', $('full').title);
   });
   $('next').onclick = () => {
     $('next').disabled = true;

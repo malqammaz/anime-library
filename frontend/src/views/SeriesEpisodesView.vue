@@ -2,6 +2,7 @@
 import {computed,ref,watch} from 'vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import UiIcon from '../components/UiIcon.vue';
+import {EPISODES_PER_PAGE,pageCount as countPages,pageSlice} from '../utils/episodeRange.ts';
 import {showKey} from '../utils/preferences.js';
 import {episodeHref} from '../routing.js';
 import {watchIdentity} from '../../../watch-history.js';
@@ -9,7 +10,7 @@ import {episodeEntries,resumeFor,isPartial,percent,formatTime} from '../player/p
 const props=defineProps({anime:Object,animeIndex:Number,busy:Boolean,watchReady:Boolean,watched:Set,progressRecords:Object,preferences:Object});
 const emit=defineEmits(['set-watched','favorite','preferences','restore']);
 const query=ref(''),order=ref(''),layout=ref(props.preferences.layout),range=ref(0);
-const pageSize=50;
+const pageSize=EPISODES_PER_PAGE;
 watch([query,order],()=>{range.value=0;});
 watch(layout,value=>emit('preferences',{layout:value}));
 const favorite=computed(()=>props.preferences.favorites.includes(showKey(props.anime)));
@@ -24,8 +25,8 @@ const episodes=computed(()=>{
   if(order.value==='reverse') result.reverse();
   return result;
 });
-const pageCount=computed(()=>Math.ceil(episodes.value.length/pageSize));
-const visibleEpisodes=computed(()=>episodes.value.slice(range.value*pageSize,(range.value+1)*pageSize));
+const pageCount=computed(()=>countPages(episodes.value.length,pageSize));
+const visibleEpisodes=computed(()=>pageSlice(episodes.value,range.value,pageSize));
 watch(pageCount,n=>{range.value=Math.min(range.value,Math.max(0,n-1));});
 const sorts=[{value:'',label:'ترتيب الحلقات'},{value:'reverse',label:'من الأخير للأول'},{value:'name',label:'حسب الاسم'}];
 </script>

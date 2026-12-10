@@ -8,7 +8,8 @@ export function mergeProgress(remote,pending){
   const result={...remote};
   for(const [key,value] of Object.entries(pending)){
     if(!value||!Number.isFinite(value.position_seconds))continue;
-    if(!result[key]||Date.parse(value.updated_at)>=Date.parse(result[key].updated_at||0))result[key]=value;
+    // An unacknowledged local edit is the desired position, including rewinds.
+    result[key]=value;
   }
   return result;
 }

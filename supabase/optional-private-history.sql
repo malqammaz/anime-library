@@ -1,5 +1,5 @@
 -- OPTIONAL: Run only after creating a Supabase Auth user and adding its UUID
--- to the allowlist below, then enable the trigger. Public reads remain available.
+-- to the allowlist using history-writers.sql, then enable the trigger. Public reads remain available.
 -- The shared account can be used on all devices. No separate profile is required.
 begin;
 create table if not exists catalog_private.history_writers(user_id uuid primary key);

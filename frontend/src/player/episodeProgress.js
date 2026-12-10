@@ -7,14 +7,20 @@ async function write(key,record){
   if(detailsAvailable&&record.duration_seconds)try{return await request('save_episode_progress_details',{episode:key,seconds:record.position_seconds,duration:record.duration_seconds},true);}catch(error){if(error.status!==404)throw error;detailsAvailable=false;}
   return request('public_episode_progress',{episode:key,seconds:record.position_seconds},true);
 }
+const locks=new Map();
+const same=(a,b)=>a&&b&&a.updated_at===b.updated_at&&a.position_seconds===b.position_seconds&&a.duration_seconds===b.duration_seconds;
+async function persist(key,record){
+  const run=async()=>{const pending=pendingProgress()[key];if(!same(pending,record))return;await write(key,record);acknowledgeProgress(key,record);};
+  if(globalThis.navigator?.locks?.request)return navigator.locks.request('anime-library-progress:'+key,run);
+  const job=(locks.get(key)||Promise.resolve()).catch(()=>{}).then(run);locks.set(key,job);try{return await job;}finally{if(locks.get(key)===job)locks.delete(key);}
+}
 let draining;
 export async function flushPendingProgress(remote){
   if(draining)return draining;
   draining=(async()=>{
     for(const [key,record] of Object.entries(pendingProgress())){
       if(!record||!Number.isFinite(record.position_seconds))continue;
-      if(remote?.[key]&&Date.parse(remote[key].updated_at)>Date.parse(record.updated_at)){acknowledgeProgress(key,record);continue;}
-      try{await write(key,record);acknowledgeProgress(key,record);}catch{/* retain for retry */}
+      try{await persist(key,record);}catch{/* retain for retry */}
     }
   })().finally(()=>{draining=undefined;});
   return draining;
@@ -23,7 +29,7 @@ export async function loadProgressSummary(){
   const value=await request('public_episode_progress_summary',{});
   if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('Invalid playback summary');
   const merged=mergeProgress(value,pendingProgress());
-  await flushPendingProgress(value);
+  void flushPendingProgress(value);
   return merged;
 }
 export function createEpisodeProgress(onSaved=()=>{}){
@@ -31,7 +37,7 @@ export function createEpisodeProgress(onSaved=()=>{}){
   async function flush(state){
     if(!state||state.saving||!state.record||state.record===state.saved)return;
     const record=state.record;state.saving=true;let success=false;
-    try{await write(state.key,record);state.saved=record;acknowledgeProgress(state.key,record);success=true;}catch{/* persisted locally */}
+    try{await persist(state.key,record);state.saved=record;success=true;}catch{/* persisted locally */}
     finally{state.saving=false;}
     if(success&&state.record!==record)void flush(state);
   }

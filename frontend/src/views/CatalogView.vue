@@ -3,6 +3,7 @@ import {computed,ref} from 'vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import EpisodeShelf from '../components/EpisodeShelf.vue';
 import UiIcon from '../components/UiIcon.vue';
+import {newestOrder} from '../utils/episodeRange.ts';
 import {showKey} from '../utils/preferences.js';
 import {animeHref} from '../routing.js';
 import {catalogRows,continueEntries,latestEntries} from '../player/progressSummary.js';
@@ -17,7 +18,7 @@ const posters=computed(()=>{
   const term=query.value.trim().toLowerCase();
   const result=rows.value.filter(row=>(filter.value==='all'||(filter.value==='favorites'?props.preferences.favorites.includes(showKey(row.show)):row.state===filter.value))&&row.name.toLowerCase().includes(term));
   if(order.value==='name') result.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
-  if(order.value==='recent') result.sort((a,b)=>Math.max(0,...b.entries.map(e=>e.item.addedOrder||0))-Math.max(0,...a.entries.map(e=>e.item.addedOrder||0)));
+  if(order.value==='recent') result.sort((a,b)=>newestOrder(b.show.episodes)-newestOrder(a.show.episodes));
   return result;
 });
 const sorts=[{value:'',label:'الترتيب الافتراضي'},{value:'name',label:'حسب الاسم'},{value:'recent',label:'الأحدث إضافة'}];

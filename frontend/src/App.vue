@@ -46,16 +46,18 @@ watch(()=>currentRoute.path,(path,previousPath)=>{
 },{flush:'sync'});
 const missingRoute=computed(()=>!loading.value&&(route.value.missingEpisode||
   (currentRoute.name==='series'&&!anime.value)||(currentRoute.name==='episode'&&!episode.value)));
-const refreshAll=()=>{void syncHistory();void refreshProgress();refreshPreferences();};
+const refreshAll=()=>{void syncHistory();void refreshProgress(true);refreshPreferences();};
 onMounted(async()=>{
   window.addEventListener('message',handlePlayerMessage);
   window.addEventListener('focus',refreshAll);
+  window.addEventListener('online',refreshAll);
   refreshAll();
   await loadCatalog();
 });
 onUnmounted(()=>{
   window.removeEventListener('message',handlePlayerMessage);
   window.removeEventListener('focus',refreshAll);
+  window.removeEventListener('online',refreshAll);
 });
 </script>
 <template>

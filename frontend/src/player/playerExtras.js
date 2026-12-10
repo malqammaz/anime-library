@@ -22,6 +22,8 @@ export function mountPlayerExtras({video,stage,seek,send,document=globalThis.doc
       }
     }
     if(pickerToggle)pickerToggle.hidden=!list?.children.length;
+    if(picker)picker.hidden=true;
+    if($('segment-editor'))$('segment-editor').hidden=true;
   }
   function ranges(){
     const custom=key?readPreferences().segments[key]:null;
@@ -53,7 +55,7 @@ export function mountPlayerExtras({video,stage,seek,send,document=globalThis.doc
     pip.hidden=!document.pictureInPictureEnabled||!video.requestPictureInPicture;
     pip.onclick=async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else await video.requestPictureInPicture();}catch{$('status').textContent='الصورة داخل الصورة غير متاحة.';}};
   }
-  if(pickerToggle)pickerToggle.onclick=()=>{picker.hidden=!picker.hidden;if(!picker.hidden)list.querySelector('[aria-current]')?.focus();};
+  if(pickerToggle)pickerToggle.onclick=()=>{picker.hidden=!picker.hidden;if(!picker.hidden){const current=list.querySelector('[aria-current]');current?.scrollIntoView({block:'nearest'});current?.focus();}};
   if($('close-episodes'))$('close-episodes').onclick=()=>{picker.hidden=true;pickerToggle.focus();};
   if($('segment-start'))$('segment-start').onclick=()=>{draft={kind:$('segment-kind').value,start:Math.floor(video.currentTime)};renderSegments();};
   if($('segment-end'))$('segment-end').onclick=()=>{
@@ -65,7 +67,9 @@ export function mountPlayerExtras({video,stage,seek,send,document=globalThis.doc
     draft=null;renderSegments();
   };
   if($('segment-clear'))$('segment-clear').onclick=()=>{if(key){const preferences=readPreferences();const saved={...preferences.segments};delete saved[key];updatePreferences({segments:saved});}draft=null;renderSegments();};
-  if($('segment-settings'))$('segment-settings').onclick=()=>{$('segment-editor').hidden=!$('segment-editor').hidden;};
+  if($('segment-settings'))$('segment-settings').onclick=()=>{const editor=$('segment-editor');editor.hidden=!editor.hidden;if(!editor.hidden)$('segment-kind')?.focus();};
+  if($('close-segments'))$('close-segments').onclick=()=>{$('segment-editor').hidden=true;$('segment-settings')?.focus();};
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'){if(picker&&!picker.hidden){picker.hidden=true;pickerToggle?.focus();}if($('segment-editor')&&!$('segment-editor').hidden){$('segment-editor').hidden=true;$('segment-settings')?.focus();}}});
   video.addEventListener('timeupdate',renderSegments);
   video.addEventListener('seeked',renderSegments);
   // Touch-only double-tap, with separate left/right tap zones.

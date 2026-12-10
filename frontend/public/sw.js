@@ -1,7 +1,7 @@
 // Network-first navigation and immutable build assets only. Never cache Supabase or video requests.
 const CACHE='anime-library-shell-v3';
 const scope=new URL(self.registration.scope);
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);try{const shell=await fetch(scope.href,{cache:'reload'});if(shell.ok){await cache.put(scope.href,shell.clone());const html=await shell.text();const assets=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],scope)).filter(url=>url.origin===scope.origin&&url.pathname.startsWith(scope.pathname+'assets/'));await Promise.allSettled(assets.map(url=>cache.add(url.href)));}}catch{}await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('anime-library-shell-')&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);

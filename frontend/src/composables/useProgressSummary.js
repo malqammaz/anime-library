@@ -7,7 +7,7 @@ export function useProgressSummary() {
   const records = shallowRef(mergeProgress(readCachedProgress(),pendingProgress()));
   let generation = 0,active,lastRefresh=0;
   async function refresh(force=false) {
-    if(active)return active;
+    if(active){if(force)await active;else return active;}
     if(!force&&Date.now()-lastRefresh<30000)return;
     const token=++generation;
     active=(async()=>{

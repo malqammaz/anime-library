@@ -60,7 +60,7 @@ for(let i=0;i<40;i++){try{if((await fetch(base)).ok)break;}catch{}await new Prom
 const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required']});
 let context,mobile;
 try {
- context=await browser.newContext({viewport:{width:1366,height:900},recordVideo:{dir:out.pathname,size:{width:1366,height:900}}});
+ context=await browser.newContext({serviceWorkers:'block',viewport:{width:1366,height:900},recordVideo:{dir:out.pathname,size:{width:1366,height:900}}});
  await intercept(context);
  const page=await context.newPage();
  page.on('pageerror',err=>{console.error('PAGE ERROR',err);results.push({name:'browser runtime error',pass:false,error:String(err)});});
@@ -68,6 +68,7 @@ try {
  await page.locator('.stream-poster').first().waitFor();
  await page.waitForTimeout(1000);
  await check('Homepage shows six posters and a real-progress shelf',async()=>{assert.equal(await page.locator('.stream-poster').count(),6);await page.getByRole('heading',{name:'متابعة المشاهدة'}).waitFor();assert.match(await page.locator('.stream-tile').first().innerText(),/متبقٍ/);});
+ await check('Favorites and dismissible shelf',async()=>{await page.locator('.favorite-button').first().click();await page.getByRole('button',{name:'قائمتي',exact:true}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();await page.locator('.dismiss-button').first().click();assert.equal(await page.getByRole('heading',{name:'متابعة المشاهدة'}).count(),0);await page.getByRole('link',{name:'الإعدادات'}).click();await page.getByRole('button',{name:'إظهار الكل'}).click();await page.getByRole('link',{name:'المكتبة',exact:true}).first().click();await page.locator('.stream-poster').first().waitFor();});
  await shot(page,'01-home-desktop');await page.waitForTimeout(1600);
  await check('Search and watching filter',async()=>{const q=page.locator('input[type=search]').first();await q.fill('Crimson');assert.equal(await page.locator('.stream-poster').count(),1);await q.fill('');await page.getByRole('button',{name:'أشاهد الآن'}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();});
  await page.locator('.stream-poster').first().click();
@@ -83,6 +84,7 @@ try {
  await check('Player resumes from shared sample progress and loads alternatives',async()=>{await frame.locator('video').evaluate(v=>new Promise((resolve,reject)=>{const end=Date.now()+12000;const timer=setInterval(()=>{if(v.readyState>=2&&v.currentTime>=18){clearInterval(timer);resolve();}else if(Date.now()>end){clearInterval(timer);reject(Error('Video failed to resume'));}},100);}));await page.locator('.source-card.internal').waitFor();assert.equal(await page.locator('a.source-card').count(),1);});
  await page.mouse.move(500,350);await shot(page,'04-player-desktop');await page.waitForTimeout(1000);
  await check('Player speed, mute and seek controls',async()=>{await frame.locator('#speed').click();assert.equal(await frame.locator('video').evaluate(v=>v.playbackRate),1.25);await frame.locator('#mute').click();assert.equal(await frame.locator('video').evaluate(v=>v.muted),true);await frame.locator('#restart').click();assert.ok(await frame.locator('video').evaluate(v=>v.currentTime)<2);});
+ await check('Episode picker and timeline timestamp',async()=>{await frame.locator('#episodes').click();assert.equal(await frame.locator('.episode-option').count(),5);await frame.locator('#close-episodes').click();await frame.locator('#seek').hover();await frame.locator('#timeline-preview').waitFor({state:'visible'});});
  await check('Countdown shows and mouse cancels it',async()=>{
    await frame.locator('video').evaluate(v=>{v.currentTime=45;v.play();});
    await frame.locator('#next-countdown').waitFor({state:'visible'});
@@ -92,7 +94,7 @@ try {
  });
  await check('External-source-only episode page',async()=>{await page.goto(base+'anime-id/2/episode/4');await page.locator('a.source-card').waitFor();assert.equal(await page.locator('iframe.inline-player').count(),0);});
  await shot(page,'06-sources');await page.waitForTimeout(1200);
- mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ mobile=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
  await intercept(mobile);
  const mp=await mobile.newPage();
  await mp.goto(base);await mp.locator('.stream-poster').first().waitFor();await mp.waitForTimeout(1000);

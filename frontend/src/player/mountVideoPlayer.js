@@ -5,6 +5,40 @@ export function mountVideoPlayer() {
   const params = new URLSearchParams(location.search);
   const asset = params.get('asset') ?? '';
   let canAdvance = params.get('next') === '1' && window.parent !== window;
+  const nextButton = $('next');
+  const countdown = $('next-countdown');
+  let advanceTimer;
+  let autoAdvanceCancelled = false;
+
+  function stopCountdown() {
+    clearInterval(advanceTimer);
+    advanceTimer = undefined;
+    countdown.hidden = true;
+  }
+
+  function cancelAutoAdvance() {
+    if (nextButton.hidden) return;
+    autoAdvanceCancelled = true;
+    stopCountdown();
+  }
+
+  function updateCountdown() {
+    if (nextButton.hidden || nextButton.disabled || autoAdvanceCancelled || video.paused || video.seeking) {
+      stopCountdown();
+      return;
+    }
+    if (advanceTimer !== undefined) return;
+    const deadline = performance.now() + 10_000;
+    countdown.textContent = '10';
+    countdown.hidden = false;
+    advanceTimer = setInterval(() => {
+      const seconds = Math.ceil((deadline - performance.now()) / 1000);
+      if (seconds > 0) countdown.textContent = String(seconds);
+      else if (!video.paused && !video.seeking && !nextButton.hidden) nextButton.click();
+      else stopCountdown();
+    }, 200);
+  }
+
   const send = type => window.parent.postMessage({type}, location.origin);
   function timeFormat(seconds) {
     const total = Math.max(0, Math.floor(seconds));
@@ -27,7 +61,8 @@ export function mountVideoPlayer() {
     const remaining = duration - video.currentTime;
     const hideNext = !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
     if (hideNext && document.activeElement === $('next')) $('play').focus();
-    $('next').hidden = hideNext;
+    nextButton.hidden = hideNext;
+    updateCountdown();
   }
   function seek(time) {
     if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, time));
@@ -38,15 +73,19 @@ export function mountVideoPlayer() {
     clearTimeout(hideTimer);
     if (controls.classList.contains('idle')) send('player-controls-active');
     controls.classList.remove('idle');
+    stage.classList.remove('cursor-idle');
     if (!video.paused && !video.ended) {
       hideTimer = setTimeout(() => {
         if (controls.contains(document.activeElement)) $('stage').focus({preventScroll: true});
         controls.classList.add('idle');
+        stage.classList.add('cursor-idle');
         send('player-controls-idle');
       }, 4000);
     }
   }
   const stage = $('stage');
+  stage.addEventListener('pointermove', cancelAutoAdvance);
+  stage.addEventListener('pointerdown', cancelAutoAdvance);
   for (const interaction of ['pointermove', 'pointerdown', 'focusin', 'input']) {
     stage.addEventListener(interaction, showControls);
   }
@@ -71,8 +110,9 @@ export function mountVideoPlayer() {
     $('full').title = document.fullscreenElement ? 'خروج من ملء الشاشة' : 'ملء الشاشة';
     $('full').setAttribute('aria-label', $('full').title);
   });
-  $('next').onclick = () => {
-    $('next').disabled = true;
+  nextButton.onclick = () => {
+    cancelAutoAdvance();
+    nextButton.disabled = true;
     $('status').textContent = 'جارٍ حفظ المشاهدة…';
     send('next-episode-request');
   };
@@ -80,6 +120,8 @@ export function mountVideoPlayer() {
     if (event.origin !== location.origin || event.source !== window.parent) return;
     if (event.data?.type === 'show-player-controls') { showControls(); return; }
     if (event.data?.type === 'play-next-episode') {
+      stopCountdown();
+      autoAdvanceCancelled = false;
       canAdvance = event.data.next === true;
       $('next').disabled = false;
       $('next').hidden = true;
@@ -95,6 +137,7 @@ export function mountVideoPlayer() {
   });
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    cancelAutoAdvance();
     showControls();
     const current = document.activeElement;
     if (event.code === 'Space') {
@@ -109,7 +152,7 @@ export function mountVideoPlayer() {
     } else return;
     event.preventDefault();
   });
-  for (const event of ['timeupdate', 'durationchange', 'play', 'pause', 'volumechange', 'seeking', 'ended', 'error']) {
+  for (const event of ['timeupdate', 'durationchange', 'play', 'pause', 'volumechange', 'seeking', 'seeked', 'ended', 'error']) {
     video.addEventListener(event, update);
   }
   video.addEventListener('error', () => { $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.'; });

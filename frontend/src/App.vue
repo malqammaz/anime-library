@@ -64,8 +64,13 @@ onUnmounted(() => {
     </header>
     <main id="main">
       <nav v-if="!home" class="stream-crumbs" aria-label="مسار التنقل">
-        <RouterLink to="/" data-tv>المكتبة</RouterLink>
-        <RouterLink v-if="anime && episode" :to="animeHref(anime, route.ai)" data-tv dir="auto">{{ anime.title }}</RouterLink>
+        <ol>
+          <li><RouterLink to="/" data-tv>المكتبة</RouterLink></li>
+          <li v-if="anime && episode">
+            <RouterLink :to="animeHref(anime, route.ai)" data-tv><bdi>{{ anime.title }}</bdi></RouterLink>
+          </li>
+          <li aria-current="page"><bdi>{{ title }}</bdi></li>
+        </ol>
       </nav>
       <h1 v-if="!anime || episode || missingRoute" ref="heading" tabindex="-1" dir="auto">{{ title }}</h1>
       <p v-if="catalogError" role="status">{{ catalogError }}</p>

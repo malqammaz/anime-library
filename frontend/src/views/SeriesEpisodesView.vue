@@ -46,8 +46,24 @@ const episodes = computed(() => filter(props.anime.episodes.map((item, position)
 .series-header img { width: clamp(64px, 16vw, 125px); aspect-ratio: 2 / 3; object-fit: cover; border-radius: .5rem; }
 .series-header div { min-width: 0; }
 .series-resume { display: inline-flex; align-items: center; min-height: 44px; padding: .45rem .85rem; border-radius: .55rem; background: var(--accent); color: var(--background); font-weight: 700; text-decoration: none; }
-@media (max-width: 30rem) { .stream-episode { flex-wrap: wrap; padding: .45rem; } }
 
-.stream-episode { display: flex; align-items: center; gap: .5rem; padding-inline-end: .5rem; }
-.stream-episode .stream-entry { flex: 1; }
+
+.stream-episode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  padding: .65rem .85rem;
+}
+.stream-episode .stream-entry {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .25rem 0;
+  overflow-wrap: anywhere;
+}
+.stream-episode button { min-height: 44px; }
+@media (max-width: 30rem) {
+  .stream-episode { padding: .55rem .7rem; }
+}
 </style>

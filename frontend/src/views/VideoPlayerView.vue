@@ -16,7 +16,7 @@ onMounted(mountVideoPlayer);
       <button id="full" class="icon-button" type="button" aria-pressed="false" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="enter-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg><svg class="exit-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5"/></svg></button>
     </div>
   </section>
-  <button id="next" type="button" hidden><span dir="rtl">الحلقة التالية</span><svg class="next-arrow" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+  <button id="next" type="button" hidden><span id="next-countdown" aria-hidden="true" hidden></span><span dir="rtl">الحلقة التالية</span><svg class="next-arrow" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
   <p id="status" role="status"></p>
 </main>
 </template>
@@ -67,4 +67,6 @@ onMounted(mountVideoPlayer);
   #seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: var(--accent); }
   #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
   #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: var(--accent); }
+  #stage.cursor-idle, #stage.cursor-idle * { cursor: none; }
+  #next-countdown:not([hidden]) { min-width: 1.5rem; font-variant-numeric: tabular-nums; text-align: center; }
 </style>

@@ -21,6 +21,10 @@ begin
     raise exception 'Invalid volume accepted';
   exception when invalid_parameter_value then null;
   end;
-  if has_table_privilege(current_user,'catalog_private.library_preferences','UPDATE') then raise exception 'Direct table access granted'; end if;
+  begin
+    update catalog_private.library_preferences set settings='{}'::jsonb where singleton;
+    raise exception 'Direct table access granted';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;

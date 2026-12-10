@@ -1,84 +1,147 @@
-const rpcRoot = 'https://kkeccyhbpwevqfxpvuek.supabase.co/rest/v1/rpc/';
-const apiKey = 'sb_publishable_zn3FKbm7i5U3qX4m399n2g_3W7Wc1xu';
-
+import { callRpc } from '../../../supabase-client.js';
+import {
+  pendingProgress,
+  queueProgress,
+  acknowledgeProgress,
+  mergeProgress,
+} from './progressOutbox.js';
 export function progressKey(show, episode, fallback) {
   return show.catalogId
     ? JSON.stringify([String(show.catalogId), String(episode.number)])
     : fallback(show, episode);
 }
-
-async function rpc(name, body, write = false) {
-  const response = await fetch(rpcRoot + name, {
-    method: 'POST',
-    headers: {apikey: apiKey, 'Content-Type': 'application/json'},
-    body: JSON.stringify(body),
-    keepalive: write,
-    signal: AbortSignal.timeout(write ? 10000 : 7500),
-  });
-  if (!response.ok) throw Object.assign(new Error('Could not access playback progress'), {status:response.status});
-  return response.json();
+const request = (name, body, write = false) =>
+  callRpc(name, body, { timeout: write ? 10000 : 2500, keepalive: write });
+let detailsAvailable = true;
+async function write(key, record) {
+  if (detailsAvailable && record.duration_seconds)
+    try {
+      return await request(
+        'save_episode_progress_details',
+        { episode: key, seconds: record.position_seconds, duration: record.duration_seconds },
+        true,
+      );
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      detailsAvailable = false;
+    }
+  return request(
+    'public_episode_progress',
+    { episode: key, seconds: record.position_seconds },
+    true,
+  );
 }
-
-export async function loadProgressSummary() {
-  const value = await rpc('public_episode_progress_summary', {});
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid playback summary');
-  return value;
+const locks = new Map();
+const same = (a, b) =>
+  a &&
+  b &&
+  a.updated_at === b.updated_at &&
+  a.position_seconds === b.position_seconds &&
+  a.duration_seconds === b.duration_seconds;
+async function persist(key, record) {
+  const run = async () => {
+    const pending = pendingProgress()[key];
+    if (!same(pending, record)) return;
+    await write(key, record);
+    acknowledgeProgress(key, record);
+  };
+  if (globalThis.navigator?.locks?.request)
+    return navigator.locks.request('anime-library-progress:' + key, run);
+  const job = (locks.get(key) || Promise.resolve()).catch(() => {}).then(run);
+  locks.set(key, job);
+  try {
+    return await job;
+  } finally {
+    if (locks.get(key) === job) locks.delete(key);
+  }
 }
-
-export function createEpisodeProgress(onSaved = () => {}) {
-  let current;
-  let detailsAvailable = true;
-  async function write(key, seconds, duration) {
-    if (detailsAvailable && duration) {
+let draining;
+export async function flushPendingProgress() {
+  if (draining) return draining;
+  draining = (async () => {
+    for (const [key, record] of Object.entries(pendingProgress())) {
+      if (!record || !Number.isFinite(record.position_seconds)) continue;
       try {
-        return await rpc('save_episode_progress_details', {episode:key, seconds, duration}, true);
-      } catch (error) {
-        if (error.status !== 404) throw error;
-        detailsAvailable = false;
+        await persist(key, record);
+      } catch {
+        /* retain for retry */
       }
     }
-    return rpc('public_episode_progress', {episode:key, seconds}, true);
-  }
-
+  })().finally(() => {
+    draining = undefined;
+  });
+  return draining;
+}
+export async function loadProgressSummary() {
+  const value = await request('public_episode_progress_summary', {});
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Invalid playback summary');
+  const merged = mergeProgress(value, pendingProgress());
+  void flushPendingProgress();
+  return merged;
+}
+export function createEpisodeProgress(onSaved = () => {}) {
+  let current;
   async function flush(state) {
-    if (!state || state.saving || state.position === undefined ||
-      (state.position === state.saved && state.duration === state.savedDuration)) return;
-    const position = state.position;
-    const duration = state.duration;
+    if (!state || state.saving || !state.record || state.record === state.saved) return;
+    const record = state.record;
     state.saving = true;
     let success = false;
     try {
-      await write(state.key, position, duration);
-      state.saved = position;
-      state.savedDuration = duration;
+      await persist(state.key, record);
+      state.saved = record;
       success = true;
-      onSaved(state.key, {position_seconds:position, duration_seconds:duration || null, updated_at:new Date().toISOString()});
     } catch {
-      // The next playback update can retry a failed save.
+      /* persisted locally */
     } finally {
       state.saving = false;
     }
-    if (success && (state.position !== position || state.duration !== duration)) void flush(state);
+    if (success && state.record !== record) void flush(state);
   }
-
   return {
     async open(key) {
-      const state = key ? {key, saved:0, position:undefined, duration:null, savedDuration:null} : undefined;
+      const state = key ? { key, record: null, saved: null } : undefined;
       current = state;
       if (!state) return 0;
+      const pending = pendingProgress()[key];
       try {
-        const value = await rpc('public_episode_progress', {episode:key});
-        state.saved = Number.isInteger(value) && value >= 0 ? value : 0;
-        return state.saved;
+        const value = await request('public_episode_progress', { episode: key });
+        return pending
+          ? pending.position_seconds
+          : Number.isInteger(value) && value >= 0
+            ? value
+            : 0;
       } catch {
-        return 0;
+        try {
+          const cached = JSON.parse(localStorage.getItem('anime-library-progress-v1') || '{}');
+          return pending?.position_seconds ?? cached[key]?.position_seconds ?? 0;
+        } catch {
+          return pending?.position_seconds ?? 0;
+        }
       }
     },
     save(seconds, duration) {
       if (!current || !Number.isFinite(seconds)) return;
-      current.position = Math.max(0, Math.min(86400, Math.floor(seconds)));
-      if (Number.isFinite(duration) && duration > 0) current.duration = Math.max(1, Math.min(86400, Math.ceil(duration)));
+      const position_seconds = Math.max(0, Math.min(86400, Math.floor(seconds)));
+      const duration_seconds =
+        Number.isFinite(duration) && duration > 0
+          ? Math.max(1, Math.min(86400, Math.ceil(duration)))
+          : current.record?.duration_seconds || null;
+      if (
+        current.record?.position_seconds === position_seconds &&
+        current.record?.duration_seconds === duration_seconds
+      ) {
+        void flush(current);
+        return;
+      }
+      const record = { position_seconds, duration_seconds, updated_at: new Date().toISOString() };
+      current.record = record;
+      queueProgress(current.key, record);
+      onSaved(current.key, record);
       void flush(current);
+    },
+    retry() {
+      if (current) void flush(current);
     },
   };
 }

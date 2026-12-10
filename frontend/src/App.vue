@@ -1,102 +1,290 @@
 <script setup>
 import SiteIntro from './components/SiteIntro.vue';
 import UiIcon from './components/UiIcon.vue';
-import {moveFocus} from './composables/useDirectionalFocus.js';
-import {computed,nextTick,onMounted,onUnmounted,ref,watch} from 'vue';
-import {RouterLink,RouterView,useRoute} from 'vue-router';
-import {useCatalog} from './composables/useCatalog.js';
-import {useWatchHistory} from './composables/useWatchHistory.js';
-import {useEpisodePlayer} from './composables/useEpisodePlayer.js';
-import {useProgressSummary} from './composables/useProgressSummary.js';
-import {animeHref,episodeHref,parseLibraryRoute} from './routing.js';
+import { moveFocus } from './composables/useDirectionalFocus.js';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { RouterLink, RouterView, useRoute } from 'vue-router';
+import { useCatalog } from './composables/useCatalog.js';
+import { useWatchHistory } from './composables/useWatchHistory.js';
+import { useEpisodePlayer } from './composables/useEpisodePlayer.js';
+import { usePreferences } from './composables/usePreferences.js';
+import { useProgressSummary } from './composables/useProgressSummary.js';
+import { animeHref, episodeHref, parseLibraryRoute } from './routing.js';
 
-const {library,loading,catalogError,load:loadCatalog}=useCatalog();
-const {watchError,watched,busy,watchReady,syncHistory}=useWatchHistory();
-const {records,refresh:refreshProgress,receive:receiveProgress}=useProgressSummary();
-const currentRoute=useRoute();
-const focusedLinks=new Map();
-const siteIcon=import.meta.env.BASE_URL+'site-icon.svg';
-const heading=ref(null);
-const route=computed(()=>parseLibraryRoute('#'+currentRoute.path.slice(1),library.value));
-const anime=computed(()=>library.value.anime[route.value.ai]);
-const episode=computed(()=>anime.value?.episodes[route.value.ei]);
-const home=computed(()=>currentRoute.name==='home');
-const title=computed(()=>episode.value?.title||(route.value.missingEpisode?'الحلقة':anime.value?.title)||'مكتبة الأنمي');
-const previous=computed(()=>episode.value&&anime.value?.episodes[route.value.ei-1]);
-const next=computed(()=>episode.value&&anime.value?.episodes[route.value.ei+1]);
-const {frame,playerUrl,playerMessage}=useEpisodePlayer({anime,episode,route,busy,watched,syncHistory});
-const focusHeading=()=> (heading.value||document.querySelector('main h1')||document.getElementById('main'))?.focus();
-function focusPlayer(){ frame.value?.scrollIntoView({block:'nearest'}); frame.value?.contentWindow?.focus(); }
+const { library, loading, catalogError, load: loadCatalog } = useCatalog();
+const { watchError, watched, busy, watchReady, syncHistory } = useWatchHistory();
+const { records, refresh: refreshProgress, receive: receiveProgress } = useProgressSummary();
+const {
+  preferences,
+  preferenceError,
+  save: savePreferences,
+  toggleFavorite,
+  dismiss,
+  restore,
+  refresh: refreshPreferences,
+} = usePreferences();
+const currentRoute = useRoute();
+const focusedLinks = new Map();
+const siteIcon = import.meta.env.BASE_URL + 'site-icon.svg';
+const heading = ref(null);
+const route = computed(() => parseLibraryRoute('#' + currentRoute.path.slice(1), library.value));
+const anime = computed(() => library.value.anime[route.value.ai]);
+const episode = computed(() => anime.value?.episodes[route.value.ei]);
+const home = computed(() => currentRoute.name === 'home');
+const title = computed(() =>
+  currentRoute.name === 'settings'
+    ? 'الإعدادات'
+    : episode.value?.title ||
+      (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) ||
+      'مكتبة الأنمي',
+);
+const previous = computed(() => episode.value && anime.value?.episodes[route.value.ei - 1]);
+const next = computed(() => episode.value && anime.value?.episodes[route.value.ei + 1]);
+const { frame, playerUrl, playerMessage } = useEpisodePlayer({
+  anime,
+  episode,
+  route,
+  busy,
+  watched,
+  syncHistory,
+});
+const focusHeading = () =>
+  (heading.value || document.querySelector('main h1') || document.getElementById('main'))?.focus();
+function focusPlayer() {
+  frame.value?.scrollIntoView({ block: 'nearest' });
+  frame.value?.contentWindow?.focus();
+}
 function handlePlayerMessage(event) {
-  if(event.origin!==location.origin||event.source!==frame.value?.contentWindow)return;
-  if(event.data?.type==='playback-progress-saved') {receiveProgress(event.data.key,event.data.record);return;}
+  if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
+  if (event.data?.type === 'playback-progress-saved') {
+    receiveProgress(event.data.key, event.data.record);
+    return;
+  }
   void playerMessage(event);
 }
-watch(()=>currentRoute.path,(path,previousPath)=>{
-  const focused=document.activeElement?.closest('main a[data-tv]');
-  if(focused)focusedLinks.set(previousPath,focused.getAttribute('href'));
-  void refreshProgress();
-  nextTick(()=>{
-    const previousLink=focusedLinks.get(path);
-    const restored=[...document.querySelectorAll('main a[data-tv]')].find(link=>link.getAttribute('href')===previousLink);
-    if(!playerUrl.value){if(restored)restored.focus();else focusHeading();}
-  });
-},{flush:'sync'});
-const missingRoute=computed(()=>!loading.value&&(route.value.missingEpisode||
-  (currentRoute.name==='series'&&!anime.value)||(currentRoute.name==='episode'&&!episode.value)));
-const refreshAll=()=>{void syncHistory();void refreshProgress();};
-onMounted(async()=>{
-  window.addEventListener('message',handlePlayerMessage);
-  window.addEventListener('focus',refreshAll);
+watch(
+  () => currentRoute.path,
+  (path, previousPath) => {
+    const focused = document.activeElement?.closest('main a[data-tv]');
+    if (focused) focusedLinks.set(previousPath, focused.getAttribute('href'));
+    void refreshProgress();
+    nextTick(() => {
+      const previousLink = focusedLinks.get(path);
+      const restored = [...document.querySelectorAll('main a[data-tv]')].find(
+        (link) => link.getAttribute('href') === previousLink,
+      );
+      if (!playerUrl.value) {
+        if (restored) restored.focus();
+        else focusHeading();
+      }
+    });
+  },
+  { flush: 'sync' },
+);
+const missingRoute = computed(
+  () =>
+    !loading.value &&
+    (route.value.missingEpisode ||
+      (currentRoute.name === 'series' && !anime.value) ||
+      (currentRoute.name === 'episode' && !episode.value)),
+);
+const refreshAll = () => {
+  void syncHistory();
+  void refreshProgress(true);
+  refreshPreferences();
+};
+const reconnect = () => { refreshAll(); if (catalogError.value) void loadCatalog(); };
+onMounted(async () => {
+  window.addEventListener('message', handlePlayerMessage);
+  window.addEventListener('focus', refreshAll);
+  window.addEventListener('online', reconnect);
   refreshAll();
   await loadCatalog();
 });
-onUnmounted(()=>{
-  window.removeEventListener('message',handlePlayerMessage);
-  window.removeEventListener('focus',refreshAll);
+onUnmounted(() => {
+  window.removeEventListener('message', handlePlayerMessage);
+  window.removeEventListener('focus', refreshAll);
+  window.removeEventListener('online', reconnect);
 });
 </script>
 <template>
-  <SiteIntro/>
+  <SiteIntro />
   <a class="skip-link" href="#main" @click.prevent="focusHeading">انتقل إلى المحتوى</a>
   <div class="stream-shell" @keydown="moveFocus">
     <header class="stream-header">
-      <RouterLink to="/" class="stream-brand" data-tv><img :src="siteIcon" alt="" width="32" height="32">مكتبتي</RouterLink>
-      <nav aria-label="التنقل الرئيسي"><RouterLink to="/" class="header-home" data-tv><UiIcon name="home"/>المكتبة</RouterLink></nav>
+      <RouterLink to="/" class="stream-brand" data-tv
+        ><img :src="siteIcon" alt="" width="32" height="32" />مكتبتي</RouterLink
+      >
+      <nav aria-label="التنقل الرئيسي">
+        <RouterLink to="/" class="header-home" data-tv><UiIcon name="home" />المكتبة</RouterLink
+        ><RouterLink to="/settings" class="header-home" data-tv
+          ><UiIcon name="settings" />الإعدادات</RouterLink
+        >
+      </nav>
     </header>
     <main id="main" tabindex="-1">
       <nav v-if="!home" class="stream-crumbs" aria-label="مسار التنقل">
-        <ol><li><RouterLink to="/" data-tv>المكتبة</RouterLink></li>
-          <li v-if="anime&&episode"><RouterLink :to="animeHref(anime,route.ai)" data-tv><bdi>{{anime.title}}</bdi></RouterLink></li>
-          <li aria-current="page"><bdi>{{title}}</bdi></li>
+        <ol>
+          <li><RouterLink to="/" data-tv>المكتبة</RouterLink></li>
+          <li v-if="anime && episode">
+            <RouterLink :to="animeHref(anime, route.ai)" data-tv
+              ><bdi>{{ anime.title }}</bdi></RouterLink
+            >
+          </li>
+          <li aria-current="page">
+            <bdi>{{ title }}</bdi>
+          </li>
         </ol>
       </nav>
-      <h1 v-if="!anime||episode||missingRoute" ref="heading" tabindex="-1" dir="auto">{{title}}</h1>
-      <p v-if="catalogError" class="notice" role="status">{{catalogError}}</p>
-      <p v-if="watchError" class="notice" role="status">{{watchError}}</p>
-      <div v-if="loading&&(!library.anime.length||(!home&&!anime))" aria-busy="true" aria-label="جارٍ تحميل المكتبة" role="status">
-        <p>جارٍ تحميل المكتبة…</p><div class="skeleton-grid" aria-hidden="true"><div v-for="i in 8" :key="i" class="skeleton-card"/></div>
+      <h1
+        v-if="currentRoute.name !== 'settings' && (!anime || episode || missingRoute)"
+        ref="heading"
+        tabindex="-1"
+        dir="auto"
+      >
+        {{ title }}
+      </h1>
+      <div v-if="catalogError" class="notice" role="status">{{ catalogError }} <button type="button" class="ui-button" @click="loadCatalog" data-tv>إعادة المحاولة</button></div>
+      <p v-if="watchError" class="notice" role="status">{{ watchError }}</p>
+      <p v-if="preferenceError" class="notice" role="status">{{ preferenceError }}</p>
+      <div
+        v-if="
+          currentRoute.name !== 'settings' &&
+          loading &&
+          (!library.anime.length || (!home && !anime))
+        "
+        aria-busy="true"
+        aria-label="جارٍ تحميل المكتبة"
+        role="status"
+      >
+        <p>جارٍ تحميل المكتبة…</p>
+        <div class="skeleton-grid" aria-hidden="true">
+          <div v-for="i in 8" :key="i" class="skeleton-card" />
+        </div>
       </div>
-      <div v-else-if="missingRoute" class="empty-state" role="status"><p>تعذّر العثور على الصفحة.</p><RouterLink to="/" class="ui-button" data-tv>العودة إلى المكتبة</RouterLink></div>
+      <div v-else-if="missingRoute" class="empty-state" role="status">
+        <p>تعذّر العثور على الصفحة.</p>
+        <RouterLink to="/" class="ui-button" data-tv>العودة إلى المكتبة</RouterLink>
+      </div>
       <template v-else>
-        <iframe v-if="playerUrl" ref="frame" class="inline-player" :src="playerUrl" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen/>
+        <iframe
+          v-if="playerUrl"
+          ref="frame"
+          class="inline-player"
+          :src="playerUrl"
+          title="مشغّل فيديو الحلقة"
+          allow="autoplay; fullscreen"
+          allowfullscreen
+        />
         <nav v-if="episode" class="episode-nav" aria-label="التنقل بين الحلقات">
-          <RouterLink v-if="previous" :to="episodeHref(anime,route.ai,previous,route.ei-1)" class="ui-button" data-tv><UiIcon name="previous"/>الحلقة السابقة</RouterLink>
-          <RouterLink :to="animeHref(anime,route.ai)" class="ui-button" data-tv><UiIcon name="list"/>كل الحلقات</RouterLink>
-          <RouterLink v-if="next" :to="episodeHref(anime,route.ai,next,route.ei+1)" class="ui-button" data-tv>الحلقة التالية<UiIcon name="next"/></RouterLink>
+          <RouterLink
+            v-if="previous"
+            :to="episodeHref(anime, route.ai, previous, route.ei - 1)"
+            class="ui-button"
+            data-tv
+            ><UiIcon name="previous" />الحلقة السابقة</RouterLink
+          >
+          <RouterLink :to="animeHref(anime, route.ai)" class="ui-button" data-tv
+            ><UiIcon name="list" />كل الحلقات</RouterLink
+          >
+          <RouterLink
+            v-if="next"
+            :to="episodeHref(anime, route.ai, next, route.ei + 1)"
+            class="ui-button"
+            data-tv
+            >الحلقة التالية<UiIcon name="next"
+          /></RouterLink>
         </nav>
-        <RouterView v-slot="{Component}">
-          <component v-if="home" :is="Component" :anime="library.anime" :watched="watched" :progress-records="records"/>
-          <component v-else-if="episode" :is="Component" :key="currentRoute.path" :episode="episode" :has-player="Boolean(playerUrl)" @focus-player="focusPlayer"/>
-          <component v-else-if="anime" :is="Component" :key="currentRoute.path" :anime="anime" :anime-index="route.ai" :watched="watched" :busy="busy" :watch-ready="watchReady" :progress-records="records" @set-watched="syncHistory"/>
+        <RouterView v-slot="{ Component }">
+          <component
+            v-if="home"
+            :is="Component"
+            :anime="library.anime"
+            :watched="watched"
+            :progress-records="records"
+            :preferences="preferences"
+            @favorite="toggleFavorite"
+            @dismiss="dismiss"
+          />
+          <component
+            v-else-if="currentRoute.name === 'settings'"
+            :is="Component"
+            :preferences="preferences"
+            :anime="library.anime"
+            @preferences="savePreferences"
+          />
+          <component
+            v-else-if="episode"
+            :is="Component"
+            :key="currentRoute.path"
+            :episode="episode"
+            :has-player="Boolean(playerUrl)"
+            @focus-player="focusPlayer"
+          />
+          <component
+            v-else-if="anime"
+            :is="Component"
+            :key="currentRoute.path"
+            :anime="anime"
+            :anime-index="route.ai"
+            :watched="watched"
+            :busy="busy"
+            :watch-ready="watchReady"
+            :progress-records="records"
+            :preferences="preferences"
+            @set-watched="syncHistory"
+            @favorite="toggleFavorite"
+            @preferences="savePreferences"
+            @restore="restore"
+          />
         </RouterView>
       </template>
     </main>
   </div>
 </template>
 <style scoped>
-.inline-player{display:block;width:100%;aspect-ratio:16/9;max-height:78dvh;margin-block:.75rem 1rem;border:0;border-radius:var(--radius);background:#090a10;}
-.episode-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-block:1rem;}
-#main:focus{outline:none;}
-@media(max-width:36rem){.inline-player{aspect-ratio:auto;height:max(230px,56.25vw);}.episode-nav .ui-button{flex:1 1 auto;font-size:.8rem;padding-inline:.5rem;}}
+.inline-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  max-height: 78dvh;
+  margin-block: 0.75rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: #090a10;
+}
+.episode-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block: 1rem;
+}
+#main:focus {
+  outline: none;
+}
+@media (max-width: 420px) {
+  .stream-header nav {
+    gap: 0.1rem;
+  }
+  .header-home {
+    padding-inline: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .stream-brand {
+    font-size: 1.2rem;
+  }
+}
+@media (max-width: 36rem) {
+  .inline-player {
+    aspect-ratio: auto;
+    height: max(230px, 56.25vw);
+  }
+  .episode-nav .ui-button {
+    flex: 1 1 auto;
+    font-size: 0.8rem;
+    padding-inline: 0.5rem;
+  }
+}
 </style>

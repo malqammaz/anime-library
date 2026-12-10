@@ -16,3 +16,5 @@ html { color-scheme: dark; }
 .stream-header a.router-link-exact-active { color: var(--accent); }
 .stream-shell main { min-width: 0; }
 .stream-shell :focus-visible { outline-color: var(--focus); }
+
+.stream-shell main > h1 { margin-block-end: clamp(1rem, 2.5vw, 1.75rem); }

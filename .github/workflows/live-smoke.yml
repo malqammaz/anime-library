@@ -1,0 +1,30 @@
+name: Live read-only smoke test
+on:
+  push:
+    branches: [test/live-v3-readonly]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Chromium
+        run: |
+          npm ci --prefix frontend --no-audit --no-fund
+          npm install --prefix frontend --no-save --no-audit --no-fund playwright@1.58.2
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Test live site without database writes
+        run: node tools/live-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-smoke-results
+          path: live-smoke/results.json
+          if-no-files-found: warn
+          retention-days: 7

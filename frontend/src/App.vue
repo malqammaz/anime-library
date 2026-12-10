@@ -61,9 +61,6 @@ onUnmounted(() => {
   <div class="stream-shell" @keydown="moveFocus">
     <header class="stream-header">
       <RouterLink to="/" class="stream-brand" data-tv><img :src="siteIcon" alt="" width="30" height="30">مكتبتي</RouterLink>
-      <nav aria-label="التنقل الرئيسي">
-        <RouterLink to="/" data-tv>المكتبة</RouterLink>
-      </nav>
     </header>
     <main id="main">
       <nav v-if="!home" class="stream-crumbs" aria-label="مسار التنقل">

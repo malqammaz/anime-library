@@ -18,6 +18,17 @@
   const player = document.querySelector('video');
   const error = document.getElementById('error');
   const asset = new URLSearchParams(location.search).get('asset') ?? '';
+  let ending = false;
+  function reportEnding() {
+    const remaining = player.duration - player.currentTime;
+    const visible = !player.error && Number.isFinite(remaining) && remaining >= 0 && remaining <= 90;
+    if (visible === ending) return;
+    ending = visible;
+    window.parent.postMessage({type: 'episode-ending', visible}, location.origin);
+  }
+  for (const event of ['timeupdate', 'durationchange', 'seeking', 'ended', 'error']) {
+    player.addEventListener(event, reportEnding);
+  }
   player.addEventListener('error', () => { error.hidden = false; });
   if (/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
     player.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;

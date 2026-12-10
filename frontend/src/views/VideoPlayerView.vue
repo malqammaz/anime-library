@@ -32,7 +32,7 @@ onMounted(mountVideoPlayer);
   button { padding: .5rem .85rem; min-height: 44px; background: var(--raised); border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
   button:disabled { opacity: .55; }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-  #next { background: var(--accent); border-color: transparent; color: var(--background); font-weight: 700; }
+  #next { background: var(--accent); border-color: transparent; color: #fff; font-weight: 700; }
   #seek { display: block; width: 100%; height: 32px; accent-color: var(--accent); }
   #time { font-variant-numeric: tabular-nums; margin-inline-start: 0; }
   #status { margin: .35rem 0; }

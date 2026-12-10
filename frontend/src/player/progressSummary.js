@@ -1,4 +1,4 @@
-import {episodeKey} from '../../../watch-history.js';
+import {episodeKey,isEpisodeWatched} from '../../../watch-history.js';
 import {progressKey} from './episodeProgress.js';
 
 export const progressCacheKey = 'anime-library-progress-v1';
@@ -45,7 +45,7 @@ export function formatTime(seconds) {
 export function episodeEntries(show, index, watched, records) {
   return show.episodes.map((item, position) => ({
     show, index, item, position,
-    watched: watched.has(episodeKey(show, item)),
+    watched: isEpisodeWatched(watched,show,item),
     progress: recordFor(records, show, item)
   }));
 }

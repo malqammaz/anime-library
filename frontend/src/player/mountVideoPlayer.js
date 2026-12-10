@@ -16,6 +16,7 @@ export function mountVideoPlayer() {
     $('player-title').hidden = !$('player-title').textContent;
   }
   setTitle(params.get('title'));
+  let currentProgressKey=params.get('progress');
   let loadingVideo = true;
   let lastSaveAt = 0;
   let loadToken = 0;
@@ -220,6 +221,7 @@ export function mountVideoPlayer() {
     savePosition();
   });
   for (const event of ['pause', 'seeked', 'ended']) video.addEventListener(event, savePosition);
+  video.addEventListener('ended',()=>{if(!loadingVideo&&currentProgressKey&&window.parent!==window)window.parent.postMessage({type:'episode-finished',key:currentProgressKey},location.origin);});
   window.addEventListener('pagehide', savePosition);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') savePosition();
@@ -237,6 +239,7 @@ export function mountVideoPlayer() {
       return;
     }
 
+    currentProgressKey=key;
     const saved = await progress.open(key);
     if (token !== loadToken) return;
     video.addEventListener('loadedmetadata', () => {

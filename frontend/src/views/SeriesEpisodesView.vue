@@ -4,7 +4,7 @@ import SearchToolbar from '../components/SearchToolbar.vue';
 import UiIcon from '../components/UiIcon.vue';
 import {showKey} from '../utils/preferences.js';
 import {episodeHref} from '../routing.js';
-import {episodeKey} from '../../../watch-history.js';
+import {watchIdentity} from '../../../watch-history.js';
 import {episodeEntries,resumeFor,isPartial,percent,formatTime} from '../player/progressSummary.js';
 const props=defineProps({anime:Object,animeIndex:Number,busy:Boolean,watchReady:Boolean,watched:Set,progressRecords:Object,preferences:Object});
 const emit=defineEmits(['set-watched','favorite','preferences','restore']);
@@ -56,7 +56,7 @@ const sorts=[{value:'',label:'ترتيب الحلقات'},{value:'reverse',label
             <small v-else>لم تتم المشاهدة</small>
           </span><span class="episode-play"><UiIcon name="play"/></span>
         </RouterLink>
-        <button type="button" class="ui-button watch-toggle" :class="{watched:entry.watched}" :disabled="busy||!watchReady" :aria-pressed="entry.watched" @click="emit('set-watched',episodeKey(anime,entry.item),!entry.watched)" data-tv><UiIcon v-if="entry.watched" name="check"/>{{entry.watched?'تمت المشاهدة':'وضع علامة كمُشاهد'}}</button>
+        <button type="button" class="ui-button watch-toggle" :class="{watched:entry.watched}" :disabled="!watchReady" :aria-pressed="entry.watched" @click="emit('set-watched',watchIdentity(anime,entry.item),!entry.watched)" data-tv><UiIcon v-if="entry.watched" name="check"/>{{entry.watched?'تمت المشاهدة':'وضع علامة كمُشاهد'}}</button>
       </div>
     </div>
     <p v-if="!episodes.length" class="empty-state" role="status">لا توجد حلقات مطابقة.</p>

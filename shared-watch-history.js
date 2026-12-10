@@ -1,28 +1,15 @@
-const endpoint = 'https://kkeccyhbpwevqfxpvuek.supabase.co/rest/v1/rpc/public_watch_history';
-const publishableKey = 'sb_publishable_zn3FKbm7i5U3qX4m399n2g_3W7Wc1xu';
-
-export function createSharedWatchHistory(fetchImpl = fetch) {
-  async function request(parameters) {
-    const response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {apikey: publishableKey, 'Content-Type': 'application/json'},
-      body: JSON.stringify(parameters),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) throw new Error('تعذّر الاتصال بسجل المشاهدة المشترك.');
-    return response.json();
+import {callRpc} from './supabase-client.js';
+export function createSharedWatchHistory(fetchImpl=fetch){
+  let modern=true;
+  async function request(body,legacyBody){
+    if(modern)try{return await callRpc('public_watch_history_v3',body,{fetchImpl});}catch(error){if(error.status!==404)throw error;modern=false;}
+    return callRpc('public_watch_history',legacyBody,{fetchImpl});
   }
-
   return {
-    async load() {
-      const keys = await request({});
-      if (!Array.isArray(keys) || keys.some(key => typeof key !== 'string')) {
-        throw new Error('تعذّرت قراءة سجل المشاهدة.');
-      }
-      return keys;
-    },
-    async set(episode, watched) {
-      if (await request({episode, watched}) !== watched) throw new Error('تعذّر تأكيد الحفظ.');
-    },
+    async load(){const keys=await request({},{});if(!Array.isArray(keys)||keys.some(k=>typeof k!=='string'))throw new Error('Invalid watch history');return keys;},
+    async set(identity,watched){
+      const {key,legacy}=typeof identity==='string'?{key:identity,legacy:identity}:identity;
+      if(await request({episode:key,legacy,watched},{episode:legacy,watched})!==watched)throw new Error('Could not confirm watch history');
+    }
   };
 }

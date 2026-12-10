@@ -89,7 +89,7 @@ onUnmounted(()=>{
         </nav>
         <RouterView v-slot="{Component}">
           <component v-if="home" :is="Component" :anime="library.anime" :watched="watched" :progress-records="records" :preferences="preferences" @favorite="toggleFavorite" @dismiss="dismiss" />
-          <component v-else-if="currentRoute.name==='settings'" :is="Component" :preferences="preferences" :anime="library.anime" @preferences="savePreferences"/>
+          <component v-else-if="currentRoute.name==='settings'" :is="Component" :preferences="preferences" :anime="library.anime" @preferences="savePreferences" @session-change="refreshAll"/>
           <component v-else-if="episode" :is="Component" :key="currentRoute.path" :episode="episode" :has-player="Boolean(playerUrl)" @focus-player="focusPlayer"/>
           <component v-else-if="anime" :is="Component" :key="currentRoute.path" :anime="anime" :anime-index="route.ai" :watched="watched" :busy="busy" :watch-ready="watchReady" :progress-records="records" :preferences="preferences" @set-watched="syncHistory" @favorite="toggleFavorite" @preferences="savePreferences" @restore="restore"/>
         </RouterView>

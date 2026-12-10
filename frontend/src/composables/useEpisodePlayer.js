@@ -1,6 +1,6 @@
 import {ref, watch} from 'vue';
 import {useRouter} from 'vue-router';
-import {episodeKey} from '../../../watch-history.js';
+import {episodeKey,isEpisodeWatched,watchIdentity} from '../../../watch-history.js';
 import {episodeHref} from '../routing.js';
 import {progressKey} from '../player/episodeProgress.js';
 
@@ -24,19 +24,22 @@ export function useEpisodePlayer({anime, episode, route, busy, watched, syncHist
 
   async function playerMessage(event) {
     if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
+    if (event.data?.type === 'episode-finished') {
+      if(episode.value&&event.data.key===progressKey(anime.value,episode.value,episodeKey)&&!isEpisodeWatched(watched.value,anime.value,episode.value))void syncHistory(watchIdentity(anime.value,episode.value),true);
+      return;
+    }
     if (event.data?.type !== 'next-episode-request' || advancing) return;
     const show = anime.value;
     const {ai, ei} = route.value;
     const current = episode.value;
     const next = show?.episodes[ei + 1];
     if (!current || !next) return;
-    const key = episodeKey(show, current);
+    const identity=watchIdentity(show,current);
     const failure = () => event.source.postMessage({type: 'next-episode-error'}, location.origin);
     advancing = true;
     try {
-      const saved = !busy.value && (watched.value.has(key) || await syncHistory(key, true));
+      if(!isEpisodeWatched(watched.value,show,current))void syncHistory(identity,true);
       if (episode.value !== current || event.source !== frame.value?.contentWindow) return;
-      if (!saved) { failure(); return; }
 
       const asset = next.links.map(assetOf).find(Boolean);
       if (asset) pendingEpisode = next;

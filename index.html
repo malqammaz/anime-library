@@ -4,68 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>مكتبتي · الأنمي</title>
-  <link rel="stylesheet" href="style.css?v=centered-player">
 </head>
 <body>
-  <a id="skip-content" class="skip-link" href="#main">انتقل إلى المحتوى</a>
-  <div class="shell">
-    <header class="site-header">
-      <a class="brand" href="./index.html"><span class="brand-icon" aria-hidden="true">▷</span>مكتبتي</a>
-      <nav class="site-nav" aria-label="التنقل الرئيسي">
-        <a href="./index.html" aria-current="page">المكتبة</a>
-        <a href="./latest-episodes.html?v=episode-links">أحدث الحلقات</a>
-      </nav>
-    </header>
-
-    <main id="main" tabindex="-1">
-      <nav id="breadcrumbs" aria-label="مسار التنقل" hidden></nav>
-      <div class="intro">
-        <div>
-          <h1 id="title" tabindex="-1">مكتبة الأنمي</h1>
-          <p id="subtitle">ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.</p>
-        </div>
-        <div id="stats" class="stats" aria-label="إحصائيات المكتبة" hidden></div>
-      </div>
-
-      <section class="collection" aria-labelledby="collection-heading">
-        <div class="section-header">
-          <h2 id="collection-heading">جميع الأنميات</h2>
-          <span id="count" role="status"></span>
-        </div>
-        <div class="toolbar">
-          <label class="search">
-            <span aria-hidden="true">⌕</span>
-            <input id="search" type="search" placeholder="ابحث عن أنمي…" aria-label="ابحث عن أنمي">
-          </label>
-          <div class="tools">
-            <label class="sort-label">الترتيب
-              <select id="sort">
-                <option value="default">الافتراضي</option>
-                <option value="name">حسب الاسم</option>
-              </select>
-            </label>
-            <button id="view" type="button" aria-pressed="false">عرض القائمة</button>
-          </div>
-        </div>
-        <p id="message" role="status" hidden></p>
-        <div id="items" class="grid"></div>
-      </section>
-
-      <section id="latest-episodes" class="latest-episodes" aria-labelledby="latest-episodes-heading" hidden>
-        <div class="section-header">
-          <h2 id="latest-episodes-heading">أحدث الحلقات المضافة</h2>
-          <a href="./latest-episodes.html?v=episode-links">صفحة أحدث الحلقات</a>
-        </div>
-        <ul id="latest-episode-items" class="latest-episode-items"></ul>
-      </section>
-    </main>
-    <footer id="watch-status" role="status">جارٍ تحميل سجل المشاهدة…</footer>
-  </div>
-
-  <dialog id="video-dialog" aria-label="مشغّل الحلقة">
-    <button type="button" id="close-player" aria-label="إغلاق المشغّل" title="إغلاق المشغّل" autofocus>×</button>
-    <iframe id="video-frame" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
-  </dialog>
-  <script type="module" src="app.js?v=centered-player"></script>
+  <div id="app"></div>
+  <script type="module" src="./frontend/main.js"></script>
 </body>
 </html>

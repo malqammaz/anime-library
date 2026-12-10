@@ -83,7 +83,7 @@ try {
  await page.goto(base);
  await page.locator('.stream-poster').first().waitFor();
  await page.waitForTimeout(1000);
- await check('Desktop catalog uses five poster columns',async()=>{assert.equal(await page.locator('.stream-posters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),5);});
+ await check('Desktop catalog uses six poster columns',async()=>{assert.equal(await page.locator('.stream-posters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),6);});
  await check('Homepage shows six posters and a real-progress shelf',async()=>{assert.equal(await page.locator('.stream-poster').count(),6);await page.getByRole('heading',{name:'متابعة المشاهدة'}).waitFor();assert.match(await page.locator('.stream-tile').first().innerText(),/متبقٍ/);});
  await check('Favorites and dismissible shelf',async()=>{await page.locator('.favorite-button').first().click();await page.getByRole('button',{name:'قائمتي',exact:true}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();await page.locator('.dismiss-button').first().click();assert.equal(await page.getByRole('heading',{name:'متابعة المشاهدة'}).count(),0);await page.getByRole('link',{name:'الإعدادات'}).click();await page.getByRole('button',{name:'إظهار الكل'}).click();await page.getByRole('link',{name:'المكتبة',exact:true}).first().click();await page.locator('.stream-poster').first().waitFor();});
  await check('Favorites and settings synchronize to a fresh device without login',async()=>{

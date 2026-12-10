@@ -160,7 +160,7 @@ const sorts = [
 }
 .stream-posters {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(0.65rem, 1.6vw, 1.1rem);
 }
 .poster-wrap {
@@ -282,6 +282,11 @@ const sorts = [
   margin-block-start: auto;
   color: var(--muted);
   font-size: 0.82rem;
+}
+@media (max-width: 78rem) {
+  .stream-posters {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 @media (max-width: 68rem) {
   .stream-posters {

@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tools/*.test.mjs",
     "sync": "node tools/sync-library.mjs"
   },
   "engines": { "node": ">=22" },

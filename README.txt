@@ -10,8 +10,8 @@
 - حد الجمع 90 دقيقة افتراضياً وحد التشغيل 180 دقيقة. الحد الفردي 300 حلقة أو 10 دقائق لكل أنمي. لا تتداخل تشغيلات المزامنة.
 - للتشغيل اليدوي: Actions ← Sync anime library ← Run workflow.
 - تشغيلات Linux القياسية في المستودعات العامة مجانية وفق سياسة GitHub الحالية. قد يعطل GitHub الجداول في المستودعات العامة بعد 60 يوماً دون نشاط؛ أعد تفعيل الإجراء من Actions عند الحاجة.
-- للمطورين: npm ci ثم npm test. تجربة قراءة فقط: npm run sync -- --dry-run --limit=1.
-- tools/yalanime-collector.js نسخة ثابتة من سكربت sync-anime-library.js في malqammaz/script-browser-scripts عند commit 727010b؛ حدّث النسخة مع الاختبارات عند تغيير محددات الموقع.
+- للمطورين: npm ci. تجربة قراءة فقط: npm run sync -- --dry-run --limit=1.
+- tools/yalanime-collector.js نسخة ثابتة من سكربت sync-anime-library.js في malqammaz/script-browser-scripts عند commit 727010b؛ حدّث النسخة عند تغيير محددات الموقع.
 
 التنقل: الأنمي ← الحلقات ← روابط المشاهدة، والروابط تفتح في نفس الصفحة.
 

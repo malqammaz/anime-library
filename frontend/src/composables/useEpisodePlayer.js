@@ -1,76 +1,56 @@
-import {computed, nextTick, ref} from 'vue';
+import {ref, watch} from 'vue';
+import {useRouter} from 'vue-router';
 import {episodeKey} from '../../../watch-history.js';
 import {episodeHref} from '../routing.js';
 
 const assetPattern = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
-export const assetOf = link => assetPattern.exec(link.url)?.[1];
+const assetOf = link => assetPattern.exec(link.url)?.[1];
 
-export function useEpisodePlayer({anime, route, navigate, playerDialog, busy, watched, syncHistory}) {
-  const dialog = computed(() => playerDialog.value?.dialog);
-  const frame = computed(() => playerDialog.value?.frame);
-  const idle = ref(false);
+export function useEpisodePlayer({anime, episode, route, busy, watched, syncHistory}) {
+  const router = useRouter();
+  const frame = ref(null);
   const playerUrl = ref('');
-  let playback;
-  let returnFocus;
+  let pendingEpisode;
+  let advancing = false;
 
-  function setPlayback(show, index, position) {
-    playback = {show, index, position};
-  }
-
-  async function openPlayer(event, link) {
-    const asset = assetOf(link);
-    if (!asset || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    returnFocus = event.currentTarget;
-    setPlayback(anime.value, route.value.ai, route.value.ei);
-    idle.value = false;
-    playerUrl.value = import.meta.env.BASE_URL + 'video-player.html?next=' + Number(Boolean(playback.show.episodes[playback.position + 1])) + '&asset=' + encodeURIComponent(asset);
-    await nextTick();
-    if (playback && !dialog.value.open) dialog.value.showModal();
-  }
-
-  function closePlayer() {
-    playback = null;
-    playerUrl.value = '';
-    idle.value = false;
-    if (returnFocus?.isConnected) returnFocus.focus();
-  }
-
-  function showControls() {
-    frame.value?.contentWindow?.postMessage({type: 'show-player-controls'}, location.origin);
-  }
+  watch(episode, item => {
+    if (item && item === pendingEpisode) return;
+    const asset = item?.links.map(assetOf).find(Boolean);
+    const hasNext = Boolean(anime.value?.episodes[route.value.ei + 1]);
+    playerUrl.value = asset ? import.meta.env.BASE_URL + 'video-player.html?' +
+      new URLSearchParams({asset, next: hasNext ? '1' : '0'}) : '';
+  }, {immediate: true});
 
   async function playerMessage(event) {
-    if (event.origin !== location.origin || event.source !== frame.value?.contentWindow || !dialog.value?.open) return;
-    const type = event.data?.type;
-    if (type === 'player-controls-idle' || type === 'player-controls-active') {
-      idle.value = type === 'player-controls-idle';
-      return;
+    if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
+    if (event.data?.type !== 'next-episode-request' || advancing) return;
+    const show = anime.value;
+    const {ai, ei} = route.value;
+    const current = episode.value;
+    const next = show?.episodes[ei + 1];
+    if (!current || !next) return;
+    const key = episodeKey(show, current);
+    const failure = () => event.source.postMessage({type: 'next-episode-error'}, location.origin);
+    advancing = true;
+    try {
+      const saved = !busy.value && (watched.value.has(key) || await syncHistory(key, true));
+      if (episode.value !== current || event.source !== frame.value?.contentWindow) return;
+      if (!saved) { failure(); return; }
+
+      const asset = next.links.map(assetOf).find(Boolean);
+      if (asset) pendingEpisode = next;
+      if (!asset && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      if (episode.value !== current) return;
+      const navigationFailure = await router.push(episodeHref(show, ai, next, ei + 1));
+      if (navigationFailure && episode.value === current) { failure(); return; }
+      if (asset && episode.value === next && event.source === frame.value?.contentWindow) {
+        event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[ei + 2])}, location.origin);
+      }
+    } finally {
+      pendingEpisode = undefined;
+      advancing = false;
     }
-    if (type !== 'next-episode-request' || !playback) return;
-    const current = playback;
-    const {show, index, position} = current;
-    const next = show.episodes[position + 1];
-    if (!next) return;
-    const key = episodeKey(show, show.episodes[position]);
-    const saved = !busy.value && (watched.value.has(key) || await syncHistory(key, true));
-    if (playback !== current || !dialog.value.open) return;
-    if (!saved) {
-      event.source.postMessage({type: 'next-episode-error'}, location.origin);
-      return;
-    }
-    const href = episodeHref(show, index, next, position + 1);
-    const asset = next.links.map(assetOf).find(Boolean);
-    if (!asset) {
-      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      if (playback === current) await navigate(href, false);
-      return;
-    }
-    await navigate(href, true);
-    if (playback !== current || !dialog.value.open) return;
-    setPlayback(show, index, position + 1);
-    event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[position + 2])}, location.origin);
   }
 
-  return {dialog, idle, playerUrl, openPlayer, closePlayer, showControls, playerMessage};
+  return {frame, playerUrl, playerMessage};
 }

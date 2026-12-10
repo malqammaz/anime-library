@@ -16,6 +16,7 @@ const names = ['Black Clover Season 2','Crimson Horizon','Moonlit Journey','Star
 const colors = [['#83334a','#1b2443'],['#c56a42','#332141'],['#39829b','#2c2550'],['#8263ab','#172d43'],['#30686b','#182f47'],['#627c45','#292641']];
 const anime=names.map((title,i)=>({catalogId:String(i+2),title,image:origin+'/mock-poster/'+i+'.svg',episodes:Array.from({length:i===0?5:3},(_,j)=>({number:j+1,title:'الحلقة '+(j+1),addedOrder:i*10+j+1,links:i===0&&j<3?[mirror(j+1),source]:[source]}))}));
 const document={anime};
+let revision=1,catalogReads=0,revisionReads=0,revisionSupported=true;
 const records={'["2","2"]':{position_seconds:18,duration_seconds:120,updated_at:'2026-12-10T00:00:00Z'}};
 let sharedPreferences={autoAdvance:true,countdown:10,volume:1,muted:false,speed:1,layout:'list',favorites:[],dismissed:[],segments:{}};
 const watched=new Set(['["black clover season 2","1"]']);
@@ -32,7 +33,8 @@ async function intercept(context) {
    const body=req.postDataJSON()||{};
    const name=req.url().split('/').at(-1);
    let value;
-   if(name==='read_relational_catalog')value={revision:1,document};
+   if(name==='read_relational_catalog'){catalogReads++;value={revision,document};}
+   else if(name==='read_catalog_revision'){revisionReads++;if(!revisionSupported)return route.fulfill({status:404,headers:cors,body:'{}'});value=revision;}
    else if(name==='public_library_preferences'){
      const change=body.change;
      if(change){
@@ -108,6 +110,7 @@ try {
    await page.getByRole('link',{name:'المكتبة',exact:true}).first().click();
    await page.locator('.stream-poster').first().waitFor();
  });
+ await check('Unchanged catalog revision avoids downloading the full catalog',async()=>{const reads=catalogReads,checks=revisionReads;await page.reload();await page.locator('.stream-poster').first().waitFor();await until(()=>revisionReads>checks);assert.equal(catalogReads,reads);});
  await check('Compact resume and grouped recent releases',async()=>{assert.equal(await page.locator('.resume.single').count(),1);assert.ok(await page.locator('.recent-count').count()>0);assert.ok(await page.locator('.recent-series').count()>0);});
  await shot(page,'01-home-desktop');await page.waitForTimeout(1600);
  await check('Search and watching filter',async()=>{const q=page.locator('input[type=search]').first();await q.fill('Crimson');assert.equal(await page.locator('.stream-poster').count(),1);await q.fill('');await page.getByRole('button',{name:'أشاهد الآن'}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();});
@@ -116,6 +119,7 @@ try {
  await check('Series title, list, grid and saved position',async()=>{assert.equal(await page.locator('.series-header h1').innerText(),'Black Clover Season 2');assert.equal(await page.locator('.stream-episode').count(),5);await page.getByRole('button',{name:'عرض شبكة'}).click();assert.equal(await page.locator('.episode-list.grid .stream-episode').count(),5);});
  await shot(page,'02-series-grid');await page.waitForTimeout(1200);
  await page.getByRole('button',{name:'عرض قائمة'}).click();
+ await check('Episode play control is 44px and entire link remains clickable',async()=>{const play=page.locator('.episode-play').first();assert.ok(await play.evaluate(el=>{const r=el.getBoundingClientRect();return r.width===44&&r.height===44&&getComputedStyle(el).backgroundColor==='rgb(217, 37, 59)';}));assert.equal(await play.locator('..').getAttribute('href'),await page.locator('.stream-entry').first().getAttribute('href'));});
  await shot(page,'03-series-list');await page.waitForTimeout(1000);
  await page.locator('.series-header .ui-button.primary').click();
  await page.locator('iframe.inline-player').waitFor();
@@ -144,6 +148,7 @@ try {
  await check('Mobile filter bar remains on one line and touch targets are large',async()=>{assert.equal(await mp.locator('.filters').evaluate(el=>new Set([...el.children].map(c=>Math.round(c.getBoundingClientRect().top))).size),1);assert.ok(await mp.locator('.favorite-button').first().evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44));});
  await mp.locator('.stream-poster').first().click();await mp.locator('.series-header h1').waitFor();
  await check('Mobile episode rows have compact labeled toggles and no duplicate numbers',async()=>{assert.equal(await mp.locator('.episode-number').count(),0);assert.equal(await mp.locator('.watch-label').first().isVisible(),false);assert.ok(await mp.locator('.watch-toggle').first().evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44&&Boolean(el.getAttribute('aria-label'))));});
+ await check('Mobile episode play and watch controls fit the row',async()=>{assert.ok(await mp.locator('.episode-play').first().evaluate(el=>el.offsetWidth===44&&el.offsetHeight===44));assert.ok(await mp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));});
  await shot(mp,'08-mobile-series');
  await mp.locator('.series-header .ui-button.primary').click();
  const mf=mp.frameLocator('iframe.inline-player');

@@ -187,11 +187,13 @@ const sorts = [
           class="stream-entry"
           data-tv
         >
+          <span class="episode-play" aria-hidden="true"><UiIcon name="play" /></span>
           <img
             v-if="entry.item.thumbnail"
             class="episode-thumb"
             :src="entry.item.thumbnail"
             loading="lazy"
+              decoding="async"
             alt=""
             referrerpolicy="no-referrer"
             @error="$event.target.hidden = true"
@@ -214,8 +216,8 @@ const sorts = [
                 max="100"
                 aria-label="تقدّم الحلقة"
             /></template>
-            <small v-else>لم تتم المشاهدة</small> </span
-          ><span class="episode-play"><UiIcon name="play" /></span>
+            <small v-else>لم تتم المشاهدة</small>
+          </span>
         </RouterLink>
         <button
           type="button"
@@ -395,10 +397,29 @@ const sorts = [
   align-items: center;
 }
 .episode-play {
-  flex: none;
-  color: var(--muted);
-  font-size: 1.3rem;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--button-red);
+  transition: background var(--transition), transform var(--transition);
 }
+.episode-play :deep(svg) {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  stroke: none;
+  transform: translateX(1px);
+}
+.stream-entry:hover .episode-play,
+.stream-entry:focus-visible .episode-play {
+  background: #b91e32;
+  transform: scale(1.06);
+}
+.grid .episode-thumb { order: -1; }
 .watch-toggle {
   font-size: 0.8rem;
   flex: none;
@@ -418,7 +439,6 @@ const sorts = [
   .episode-info strong { font-size: 0.95rem; }
   .episode-info small { font-size: 0.76rem; }
   .episode-number { min-width: 32px; min-height: 36px; font-size: 0.85rem; }
-  .episode-play { font-size: 1rem; }
   .watch-toggle { min-width: 44px; min-height: 44px; width: 44px; padding: 0; margin-inline-start: auto; font-size: 1rem; }
   .watch-label { display: none; }
   .hero-content { gap: 0.45rem; }
@@ -434,7 +454,7 @@ const sorts = [
   .grid .episode-thumb { width: 100%; }
   .episode-thumb { width: min(70px, 19vw); }
   .grid .episode-info {
-    flex-basis: 65%;
+    flex: 1 1 0;
   }
 }
 </style>

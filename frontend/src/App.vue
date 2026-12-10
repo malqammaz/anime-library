@@ -92,17 +92,18 @@ const refreshAll = () => {
   void refreshProgress(true);
   refreshPreferences();
 };
+const reconnect = () => { refreshAll(); if (catalogError.value) void loadCatalog(); };
 onMounted(async () => {
   window.addEventListener('message', handlePlayerMessage);
   window.addEventListener('focus', refreshAll);
-  window.addEventListener('online', refreshAll);
+  window.addEventListener('online', reconnect);
   refreshAll();
   await loadCatalog();
 });
 onUnmounted(() => {
   window.removeEventListener('message', handlePlayerMessage);
   window.removeEventListener('focus', refreshAll);
-  window.removeEventListener('online', refreshAll);
+  window.removeEventListener('online', reconnect);
 });
 </script>
 <template>
@@ -142,7 +143,7 @@ onUnmounted(() => {
       >
         {{ title }}
       </h1>
-      <p v-if="catalogError" class="notice" role="status">{{ catalogError }}</p>
+      <div v-if="catalogError" class="notice" role="status">{{ catalogError }} <button type="button" class="ui-button" @click="loadCatalog" data-tv>إعادة المحاولة</button></div>
       <p v-if="watchError" class="notice" role="status">{{ watchError }}</p>
       <div
         v-if="

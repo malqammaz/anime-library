@@ -157,6 +157,14 @@ export function mountPlayerExtras({
       $('segment-settings')?.focus();
     };
   document.addEventListener('keydown', (event) => {
+    const panel = document.activeElement?.closest?.('.player-panel');
+    if (panel && !panel.hidden && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      const options = [...panel.querySelectorAll('button:not([disabled]), select')];
+      const index = options.indexOf(document.activeElement);
+      const direction = event.key === 'ArrowUp' ? -1 : 1;
+      options[Math.max(0, Math.min(options.length - 1, index + direction))]?.focus();
+      event.preventDefault();
+    }
     if (event.key === 'Escape') {
       if (picker && !picker.hidden) {
         picker.hidden = true;

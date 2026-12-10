@@ -6,7 +6,8 @@ export function moveFocus(event) {
     ArrowDown: [0, 1],
   };
   const vector = directions[event.key];
-  if (!vector || !event.target.matches('[data-tv]:not(input):not(select)')) return;
+  if (!vector || event.defaultPrevented || !event.target.matches?.('[data-tv]:not(input):not(select)'))
+    return;
   const origin = event.target.getBoundingClientRect();
   const [x, y] = vector;
   let best;
@@ -27,6 +28,7 @@ export function moveFocus(event) {
   }
   if (best) {
     event.preventDefault();
-    best.focus();
+    best.focus({ preventScroll: true });
+    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 }

@@ -15,7 +15,7 @@ jobs:
           node-version: '24'
       - name: Build redesigned frontend
         run: |
-          npm install --prefix frontend --no-audit --no-fund
+          npm ci --prefix frontend --no-audit --no-fund
           npm run build --prefix frontend
       - name: Install browser
         run: |

@@ -11,7 +11,7 @@ export function progressKey(show, episode, fallback) {
     : fallback(show, episode);
 }
 const request = (name, body, write = false) =>
-  callRpc(name, body, { timeout: write ? 10000 : 7500, keepalive: write });
+  callRpc(name, body, { timeout: write ? 10000 : 2500, keepalive: write });
 let detailsAvailable = true;
 async function write(key, record) {
   if (detailsAvailable && record.duration_seconds)
@@ -56,7 +56,7 @@ async function persist(key, record) {
   }
 }
 let draining;
-export async function flushPendingProgress(remote) {
+export async function flushPendingProgress() {
   if (draining) return draining;
   draining = (async () => {
     for (const [key, record] of Object.entries(pendingProgress())) {
@@ -77,7 +77,7 @@ export async function loadProgressSummary() {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Invalid playback summary');
   const merged = mergeProgress(value, pendingProgress());
-  void flushPendingProgress(value);
+  void flushPendingProgress();
   return merged;
 }
 export function createEpisodeProgress(onSaved = () => {}) {
@@ -112,7 +112,12 @@ export function createEpisodeProgress(onSaved = () => {}) {
             ? value
             : 0;
       } catch {
-        return pending?.position_seconds || 0;
+        try {
+          const cached = JSON.parse(localStorage.getItem('anime-library-progress-v1') || '{}');
+          return pending?.position_seconds ?? cached[key]?.position_seconds ?? 0;
+        } catch {
+          return pending?.position_seconds ?? 0;
+        }
       }
     },
     save(seconds, duration) {

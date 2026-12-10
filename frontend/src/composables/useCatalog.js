@@ -11,10 +11,15 @@ export function useCatalog() {
   } catch {}
   const loading = ref(true);
   const catalogError = ref('');
+  let active;
   async function load() {
+    if (active) return active;
+    loading.value = true;
+    active = (async () => {
     try {
       const record = await createCatalogDatabase().load();
       library.value = normalizeLibrary(record?.document);
+      catalogError.value = '';
       try {
         localStorage.setItem(cacheKey, JSON.stringify(library.value));
       } catch {}
@@ -23,6 +28,8 @@ export function useCatalog() {
     } finally {
       loading.value = false;
     }
+    })().finally(() => { active = undefined; });
+    return active;
   }
   return { library, loading, catalogError, load };
 }

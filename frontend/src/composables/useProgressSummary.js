@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import { pendingProgress, mergeProgress } from '../player/progressOutbox.js';
-import { loadProgressSummary } from '../player/episodeProgress.js';
+import { flushPendingProgress, loadProgressSummary } from '../player/episodeProgress.js';
 import { cacheProgress, readCachedProgress } from '../player/progressSummary.js';
 
 export function useProgressSummary() {
@@ -24,6 +24,7 @@ export function useProgressSummary() {
         cacheProgress(records.value);
       } catch {
         // Older deployments still support saving/resuming; use local display metadata.
+        void flushPendingProgress();
         if (token === generation)
           records.value = mergeProgress(
             { ...readCachedProgress(), ...records.value },

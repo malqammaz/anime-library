@@ -33,7 +33,7 @@ jobs:
       - name: Verify V3 utilities
         run: node --test tools/v3.test.mjs
       - name: Install frontend dependencies
-        run: npm install --prefix frontend --no-audit --no-fund
+        run: npm ci --prefix frontend --no-audit --no-fund
       - name: Type checking
         run: npm run typecheck --prefix frontend
       - name: Lint

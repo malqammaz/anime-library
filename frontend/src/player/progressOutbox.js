@@ -1,16 +1,23 @@
 const pendingKey = 'anime-library-progress-outbox-v3';
+let memory = {};
+let storageFailed = false;
 function read() {
+  if (storageFailed) return { ...memory };
   try {
     const value = JSON.parse(localStorage.getItem(pendingKey) || '{}');
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   } catch {
-    return {};
+    return { ...memory };
   }
 }
 function write(value) {
+  memory = { ...value };
   try {
     localStorage.setItem(pendingKey, JSON.stringify(value));
-  } catch {}
+    storageFailed = false;
+  } catch {
+    storageFailed = true;
+  }
 }
 export function pendingProgress() {
   return read();

@@ -5,7 +5,7 @@ import {createAutoAdvance} from '../frontend/src/player/autoAdvance.js';
 import {formatTime} from '../frontend/src/player/progressSummary.js';
 
 const source=readFileSync(new URL('../frontend/src/player/mountVideoPlayer.js',import.meta.url),'utf8')
-  .replace(/^import .*\n/gm,'').replace('export function mountVideoPlayer()','function mountVideoPlayer()');
+  .replace(/^import\s[\s\S]*?;\s*\n/gm,'').replace('export function mountVideoPlayer()','function mountVideoPlayer()');
 const mount=new Function('document','window','location','performance','setInterval','clearInterval','setTimeout','clearTimeout','createEpisodeProgress','cacheProgress','readCachedProgress','formatTime','createAutoAdvance','readPreferences','updatePreferences','speeds','mountPlayerExtras',source+'\nmountVideoPlayer();');
 
 async function fixture(hasNext=true) {

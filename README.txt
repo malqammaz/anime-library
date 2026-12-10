@@ -52,5 +52,6 @@ ENABLE_VIDEO_MIRROR = true لتفعيل نسخ الفيديو. حد التشغي
 
 واجهة Vue
 - للتطوير: npm install --prefix frontend ثم npm run dev --prefix frontend.
-- للبناء: npm run build --prefix frontend. ينتج البناء مجلد dist.
-- قبل دمج فرع الواجهة، اختر Settings → Pages → Build and deployment → Source → GitHub Actions لتفعيل نشر dist عبر إجراء Vue site.
+- للبناء: npm run build --prefix frontend. ينتج البناء مجلد frontend/dist.
+- ينشر GitHub Actions واجهة Vue إلى GitHub Pages عند التحديث على main.
+- ملفات الواجهة في frontend/src. مسارات الصفحات في router/index.js، وتبقى روابط الحلقات القديمة صالحة.

@@ -1,4 +1,10 @@
 <script setup>
+import EpisodeShelf from './components/EpisodeShelf.vue';
+import SearchToolbar from './components/SearchToolbar.vue';
+import CatalogView from './views/CatalogView.vue';
+import EpisodeSourcesView from './views/EpisodeSourcesView.vue';
+import SeriesEpisodesView from './views/SeriesEpisodesView.vue';
+import {moveFocus} from './composables/useDirectionalFocus.js';
 import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue';
 import {useCatalog} from './composables/useCatalog.js';
 import {useWatchHistory} from './composables/useWatchHistory.js';
@@ -16,6 +22,7 @@ const route = computed(() => parseLibraryRoute(hash.value, library.value));
 const anime = computed(() => library.value.anime[route.value.ai]);
 const episode = computed(() => anime.value?.episodes[route.value.ei]);
 const home = computed(() => !anime.value && !route.value.missingEpisode);
+const searchPlaceholder = computed(() => home.value ? 'ابحث عن أنمي…' : episode.value ? 'ابحث عن مصدر…' : 'ابحث عن حلقة…');
 const title = computed(() => episode.value?.title || (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) || 'مكتبة الأنمي');
 const animeHref = (show, index) => show.catalogId ? '#anime-id/' + show.catalogId : '#anime/' + index;
 const episodeHref = (show, index, item, position) => animeHref(show, index) + '/episode/' +
@@ -55,28 +62,6 @@ function updateRoute() {
   nextTick(() => heading.value?.focus());
 }
 
-function moveFocus(event) {
-  const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
-  const vector = directions[event.key];
-  if (!vector || !event.target.matches('[data-tv]')) return;
-  const origin = event.target.getBoundingClientRect();
-  const [x, y] = vector;
-  let best;
-  let score = Infinity;
-  for (const node of document.querySelectorAll('[data-tv]')) {
-    if (node === event.target || node.disabled || !node.getClientRects().length) continue;
-    const rect = node.getBoundingClientRect();
-    const dx = rect.left + rect.width / 2 - origin.left - origin.width / 2;
-    const dy = rect.top + rect.height / 2 - origin.top - origin.height / 2;
-    const forward = dx * x + dy * y;
-    const across = Math.abs(dx * y + dy * x);
-    if (forward <= 0 || across > forward) continue;
-    const distance = forward + 2 * across;
-    if (distance < score) { best = node; score = distance; }
-  }
-  if (best) { event.preventDefault(); best.focus(); }
-}
-
 const refreshWatchHistory = () => void syncHistory();
 onMounted(async () => {
   window.addEventListener('hashchange', updateRoute);
@@ -114,40 +99,17 @@ onUnmounted(() => {
       <p v-else-if="route.missingEpisode" role="status">تعذّر العثور على الحلقة.</p>
       <template v-else>
         <template v-if="home && !query.trim()">
-          <section v-for="row in [{label:'متابعة المشاهدة', entries:continueWatching}, {label:'أحدث الحلقات', entries:latest}]" :key="row.label" v-show="row.entries.length" class="stream-section">
-            <h2>{{ row.label }}</h2>
-            <div class="stream-row">
-              <a v-for="{show,index,item,position} in row.entries" :key="episodeHref(show,index,item,position)" class="stream-tile" :href="episodeHref(show,index,item,position)" data-tv>
-                <img v-if="show.image" :src="show.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.hidden = true">
-                <span class="stream-caption"><strong dir="auto">{{ show.title }}</strong><span>{{ item.title }}</span></span>
-              </a>
-            </div>
-          </section>
+          <EpisodeShelf label="متابعة المشاهدة" :entries="continueWatching" :episode-href="episodeHref" />
+          <EpisodeShelf label="أحدث الحلقات" :entries="latest" :episode-href="episodeHref" />
         </template>
         <section class="stream-section">
           <h2>{{ home ? 'جميع الأنميات' : episode ? 'مصادر المشاهدة' : 'الحلقات' }}</h2>
-          <div class="stream-toolbar">
-            <input v-model="query" type="search" :placeholder="home ? 'ابحث عن أنمي…' : episode ? 'ابحث عن مصدر…' : 'ابحث عن حلقة…'" aria-label="بحث" data-tv>
-            <select v-model="order" aria-label="الترتيب" data-tv><option value="">الترتيب الافتراضي</option><option value="name">حسب الاسم</option></select>
-          </div>
-          <div v-if="home" class="stream-posters">
-            <a v-for="{show,index,count} in posters" :key="animeHref(show,index)" :href="animeHref(show,index)" class="stream-poster" data-tv>
-              <div class="stream-art"><img v-if="show.image" :src="show.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.hidden = true"></div>
-              <strong dir="auto">{{ show.title }}</strong>
-              <span>{{ count }} من {{ show.episodes.length }} حلقة</span>
-            </a>
-          </div>
-          <div v-else-if="episode" class="stream-links">
-            <a v-for="link in sources" :key="link.url" :href="link.url" :aria-haspopup="assetOf(link) ? 'dialog' : undefined" class="stream-entry" @click="openPlayer($event, link)" data-tv>
-              <strong dir="auto">{{ link.name }}</strong><span>{{ link.quality }}</span>
-            </a>
-          </div>
-          <div v-else class="stream-links">
-            <div v-for="{item,position} in episodes" :key="position" class="stream-episode">
-              <a :href="episodeHref(anime,route.ai,item,position)" class="stream-entry" data-tv>{{ item.title }}</a>
-              <button type="button" :disabled="busy || !watchReady" :aria-pressed="isWatched(anime,item)" @click="syncHistory(episodeKey(anime,item),!isWatched(anime,item))" data-tv>{{ isWatched(anime,item) ? '✓ تمت المشاهدة' : 'وضع علامة كمُشاهد' }}</button>
-            </div>
-          </div>
+          <SearchToolbar v-model:query="query" v-model:order="order" :placeholder="searchPlaceholder" />
+          <CatalogView v-if="home" :posters="posters" :anime-href="animeHref" />
+          <EpisodeSourcesView v-else-if="episode" :sources="sources" @play="openPlayer" />
+          <SeriesEpisodesView v-else :episodes="episodes" :anime="anime" :anime-index="route.ai"
+            :episode-href="episodeHref" :busy="busy" :watch-ready="watchReady"
+            :is-watched="isWatched" @set-watched="syncHistory" />
           <p v-if="!(home ? posters.length : episode ? sources.length : episodes.length)" role="status">{{ query.trim() ? 'لا توجد نتائج مطابقة.' : 'لا توجد عناصر لعرضها.' }}</p>
         </section>
       </template>

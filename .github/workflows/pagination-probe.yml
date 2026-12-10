@@ -1,0 +1,44 @@
+name: Episode pagination probe
+on:
+  push:
+    branches: [fix/episode-pagination]
+    paths: ['.github/workflows/pagination-probe.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Inspect episode range markup (metadata only)
+        run: |
+          node --input-type=module <<'JS'
+          import {fetchPage} from './tools/sync-library.mjs';
+          import {DOMParser} from 'linkedom';
+          const url='https://yalanime.com/anime/'+encodeURIComponent('أنمي-fullmetal-alchemist-brotherhood-2009-مترجم-كامل')+'/';
+          const r=await fetchPage(url,{signal:AbortSignal.timeout(25000)});
+          console.log('HTTP',r.status);
+          if(!r.ok)process.exit(1);
+          const html=await r.text();
+          const doc=new DOMParser().parseFromString(html,'text/html');
+          for(const el of doc.querySelectorAll('button,a')) {
+            const t=el.textContent.trim().replace(/\s+/g,' ');
+            if(/^\d+\s*[-–]\s*\d+$/.test(t))console.log('RANGE',el.outerHTML.slice(0,1800));
+          }
+          for(const el of doc.querySelectorAll('#epsGrid,.epsGrid,#show-episodes,.show-episodes,.episodes-list,.episode-list')) {
+            console.log('GRID',el.tagName,el.id,el.className,'anchors',el.querySelectorAll('a[href]').length);
+            console.log('GRID_ATTRIBUTES',Array.from(el.attributes).map(a=>a.name+'='+a.value.slice(0,300)).join(' '));
+          }
+          for(const s of doc.querySelectorAll('script')) {
+            if(s.src) console.log('SCRIPT_SRC',s.getAttribute('src'));
+            const t=s.textContent;
+            for(const needle of ['epsGrid','51 - 64','episodeRange','episodesGrid','ajaxurl','load_episodes','episodePagination']) {
+              const i=t.indexOf(needle);if(i>=0)console.log('SCRIPT_HINT',needle,t.slice(Math.max(0,i-150),i+450));
+            }
+          }
+          JS

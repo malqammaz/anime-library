@@ -24,7 +24,7 @@ export function useEpisodePlayer({anime, route, navigate, playerDialog, busy, wa
     returnFocus = event.currentTarget;
     setPlayback(anime.value, route.value.ai, route.value.ei);
     idle.value = false;
-    playerUrl.value = './video-player.html?next=' + Number(Boolean(playback.show.episodes[playback.position + 1])) + '&asset=' + encodeURIComponent(asset);
+    playerUrl.value = import.meta.env.BASE_URL + 'video-player.html?next=' + Number(Boolean(playback.show.episodes[playback.position + 1])) + '&asset=' + encodeURIComponent(asset);
     await nextTick();
     if (playback && !dialog.value.open) dialog.value.showModal();
   }

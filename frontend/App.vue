@@ -1,44 +1,27 @@
 <script setup>
-import {computed, nextTick, onMounted, onUnmounted, ref, shallowRef} from 'vue';
-import {createCatalogDatabase} from '../catalog-database.js';
-import {normalizeLibrary, parseLibraryRoute} from '../library-data.js';
+import {computed, nextTick, onMounted, onUnmounted, ref} from 'vue';
+import {useCatalog} from './composables/useCatalog.js';
+import {useWatchHistory} from './composables/useWatchHistory.js';
+import {assetOf, useEpisodePlayer} from './composables/useEpisodePlayer.js';
+import {parseLibraryRoute} from '../library-data.js';
 import {episodeKey} from '../watch-history.js';
-import {createSharedWatchHistory} from '../shared-watch-history.js';
 
-const cacheKey = 'anime-library-v1';
-const assetPattern = /^https:\/\/github\.com\/malqammaz\/anime-library\/releases\/download\/episode-videos\/(episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi))$/;
-const library = shallowRef({anime: []});
-try {
-  const cached = localStorage.getItem(cacheKey);
-  if (cached) library.value = normalizeLibrary(JSON.parse(cached));
-} catch {}
+const {library, loading, catalogError, load: loadCatalog} = useCatalog();
+const {watchError, watched, busy, watchReady, syncHistory} = useWatchHistory();
 const hash = ref(location.hash);
 const query = ref('');
 const order = ref('');
-const loading = ref(true);
-const catalogError = ref('');
-const watchError = ref('');
-const watched = shallowRef(new Set());
-const busy = ref(false);
-const watchReady = ref(false);
-const history = createSharedWatchHistory();
-const dialog = ref(null);
-const frame = ref(null);
 const heading = ref(null);
-const idle = ref(false);
-const playerUrl = ref('');
-let playback;
-let returnFocus;
-
 const route = computed(() => parseLibraryRoute(hash.value, library.value));
 const anime = computed(() => library.value.anime[route.value.ai]);
 const episode = computed(() => anime.value?.episodes[route.value.ei]);
 const home = computed(() => !anime.value && !route.value.missingEpisode);
 const title = computed(() => episode.value?.title || (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) || 'مكتبة الأنمي');
-const assetOf = link => assetPattern.exec(link.url)?.[1];
 const animeHref = (show, index) => show.catalogId ? '#anime-id/' + show.catalogId : '#anime/' + index;
 const episodeHref = (show, index, item, position) => animeHref(show, index) + '/episode/' +
   (show.catalogId ? encodeURIComponent(item.number) : position);
+const {dialog, frame, idle, playerUrl, openPlayer, closePlayer, showControls, playerMessage} =
+  useEpisodePlayer({anime, route, hash, query, episodeHref, busy, watched, syncHistory});
 const isWatched = (show, item) => watched.value.has(episodeKey(show, item));
 
 const catalog = computed(() => library.value.anime.map((show, index) => ({
@@ -64,89 +47,12 @@ const sources = computed(() => filter((episode.value?.links ?? []).map(link => (
   search: [link.label, link.quality, new URL(link.url).hostname].join(' '),
 }))));
 
-async function syncHistory(key, value) {
-  if (busy.value) return false;
-  busy.value = true;
-  try {
-    if (key) await history.set(key, value);
-    watched.value = new Set(await history.load());
-    watchReady.value = true;
-    watchError.value = '';
-    return true;
-  } catch {
-    watchError.value = 'تعذّر تحديث سجل المشاهدة. حاول مجددًا.';
-    return false;
-  } finally {
-    busy.value = false;
-  }
-}
-
-function setPlayback(show, index, position) {
-  playback = {show, index, position};
-}
-
-async function openPlayer(event, link) {
-  const asset = assetOf(link);
-  if (!asset || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  returnFocus = event.currentTarget;
-  setPlayback(anime.value, route.value.ai, route.value.ei);
-  idle.value = false;
-  playerUrl.value = './video-player.html?next=' + Number(Boolean(playback.show.episodes[playback.position + 1])) + '&asset=' + encodeURIComponent(asset);
-  await nextTick();
-  if (playback && !dialog.value.open) dialog.value.showModal();
-}
-
-function closePlayer() {
-  playback = null;
-  playerUrl.value = '';
-  idle.value = false;
-  if (returnFocus?.isConnected) returnFocus.focus();
-}
-
-function showControls() {
-  frame.value?.contentWindow?.postMessage({type: 'show-player-controls'}, location.origin);
-}
-
 function updateRoute() {
   if (hash.value === location.hash) return;
   dialog.value?.close();
   hash.value = location.hash;
   query.value = '';
   nextTick(() => heading.value?.focus());
-}
-
-async function playerMessage(event) {
-  if (event.origin !== location.origin || event.source !== frame.value?.contentWindow || !dialog.value?.open) return;
-  const type = event.data?.type;
-  if (type === 'player-controls-idle' || type === 'player-controls-active') {
-    idle.value = type === 'player-controls-idle';
-    return;
-  }
-  if (type !== 'next-episode-request' || !playback) return;
-  const current = playback;
-  const {show, index, position} = current;
-  const next = show.episodes[position + 1];
-  if (!next) return;
-  const key = episodeKey(show, show.episodes[position]);
-  const saved = !busy.value && (watched.value.has(key) || await syncHistory(key, true));
-  if (playback !== current || !dialog.value.open) return;
-  if (!saved) {
-    event.source.postMessage({type: 'next-episode-error'}, location.origin);
-    return;
-  }
-  const href = episodeHref(show, index, next, position + 1);
-  const asset = next.links.map(assetOf).find(Boolean);
-  if (!asset) {
-    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    if (playback === current) location.hash = href;
-    return;
-  }
-  setPlayback(show, index, position + 1);
-  hash.value = href;
-  query.value = '';
-  location.hash = href;
-  event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[position + 2])}, location.origin);
 }
 
 function moveFocus(event) {
@@ -177,15 +83,7 @@ onMounted(async () => {
   window.addEventListener('message', playerMessage);
   window.addEventListener('focus', refreshWatchHistory);
   refreshWatchHistory();
-  try {
-    const record = await createCatalogDatabase().load();
-    library.value = normalizeLibrary(record?.document);
-    try { localStorage.setItem(cacheKey, JSON.stringify(library.value)); } catch {}
-  } catch {
-    catalogError.value = 'تعذّر تحميل أحدث نسخة من المكتبة.';
-  } finally {
-    loading.value = false;
-  }
+  await loadCatalog();
 });
 onUnmounted(() => {
   window.removeEventListener('hashchange', updateRoute);

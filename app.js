@@ -23,8 +23,8 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   let watchBusy = false;
   let watchReady = false;
 
-  async function syncWatchHistory(key) {
-    if (watchBusy) return;
+  async function syncWatchHistory(key, watched = key && !watchHistory.has(key)) {
+    if (watchBusy) return false;
     watchBusy = true;
     render();
     try {
@@ -32,19 +32,22 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
         const {createSharedWatchHistory} = await import('./shared-watch-history.js?v=20261130-public');
         sharedHistory = createSharedWatchHistory();
       }
-      if (key) await sharedHistory.set(key, !watchHistory.has(key));
+      if (key) await sharedHistory.set(key, watched);
       watchHistory.replace(await sharedHistory.load());
       watchReady = true;
       $('watch-status').textContent = 'سجل المشاهدة مشترك بين جميع الزوار.';
+      return true;
     } catch {
       watchReady = false;
       $('watch-status').textContent = 'تعذّر تحديث سجل المشاهدة. أعد تحميل الصفحة للتحقق.';
+      return false;
     } finally {
       watchBusy = false;
       render();
     }
   }
 
+  let nextPlayback;
   const route = () => parseLibraryRoute(location.hash, library);
 
   function crumb(text,href) { const el=document.createElement(href === undefined?'span':'a');el.textContent=text;if(href!==undefined)el.href=href;$('breadcrumbs').append(el); }
@@ -153,8 +156,11 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           $('player-heading').textContent = `${a.title} · ${e.title}`;
+          nextPlayback = a.episodes[ei + 1] ? {key: episodeKey(a, e), href: `#anime/${ai}/episode/${ei + 1}`} : null;
+          $('next-playback').hidden = true;
+          $('next-playback-status').textContent = '';
           $('video-dialog').showModal();
-          $('video-frame').src = `video-player.html?asset=${encodeURIComponent(item.asset)}`;
+          $('video-frame').src = `video-player.html?v=next-episode&asset=${encodeURIComponent(item.asset)}`;
         });
       }
       const artwork=document.createElement('span');
@@ -209,7 +215,37 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     }
   }
   $('close-player').addEventListener('click', () => $('video-dialog').close());
-  $('video-dialog').addEventListener('close', () => $('video-frame').removeAttribute('src'));
+  $('video-dialog').addEventListener('close', () => {
+    if ($('video-dialog').open) return;
+    nextPlayback = null;
+    $('video-frame').removeAttribute('src');
+    $('next-playback').hidden = true;
+  });
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== $('video-frame').contentWindow) return;
+    if (event.data?.type !== 'episode-ending' || typeof event.data.visible !== 'boolean') return;
+    $('next-playback').hidden = !($('video-dialog').open && nextPlayback && event.data.visible);
+  });
+  $('next-playback').addEventListener('click', async () => {
+    if (!nextPlayback || watchBusy) return;
+    const current = nextPlayback;
+    const button = $('next-playback');
+    const status = $('next-playback-status');
+    button.disabled = true;
+    status.textContent = 'جارٍ حفظ المشاهدة…';
+    try {
+      const saved = watchHistory.has(current.key) || await syncWatchHistory(current.key, true);
+      if (nextPlayback !== current) return;
+      if (!saved) {
+        status.textContent = 'تعذّر حفظ المشاهدة. حاول مجددًا.';
+        return;
+      }
+      $('video-dialog').close();
+      location.hash = current.href;
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('search').addEventListener('input',render);
   $('skip-content').addEventListener('click',event=>{
     event.preventDefault();

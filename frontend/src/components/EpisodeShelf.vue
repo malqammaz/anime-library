@@ -78,7 +78,8 @@ const emit = defineEmits(['dismiss']);
   scroll-snap-align: start;
 }
 .tile-wrap .recent-series { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0.4rem 0.7rem; font-size: 0.8rem; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
-.tile-wrap:has(.recent-series) .stream-tile { height: auto; border-radius: var(--radius) var(--radius) 0 0; }
+.tile-wrap:has(.recent-series) { display: flex; flex-direction: column; }
+.tile-wrap:has(.recent-series) .stream-tile { flex: 1; height: auto; border-radius: var(--radius) var(--radius) 0 0; }
 .recent-count { color: var(--focus) !important; }
 .stream-row.resume.single { grid-auto-columns: min(100%, 32rem); }
 .resume.single .stream-tile { flex-direction: row; align-items: stretch; }

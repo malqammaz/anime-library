@@ -130,6 +130,7 @@ export function mountVideoPlayer() {
     stage.classList.remove('cursor-idle');
     if (!video.paused && !video.ended) {
       hideTimer = setTimeout(() => {
+        if (document.querySelector('.player-panel:not([hidden])')) return;
         if (controls.contains(document.activeElement)) $('stage').focus({ preventScroll: true });
         controls.classList.add('idle');
         stage.classList.add('cursor-idle');
@@ -208,14 +209,14 @@ export function mountVideoPlayer() {
     if (event.data?.type !== 'next-episode-error') return;
     $('next').disabled = false;
     $('next').focus();
-    $('status').textContent = 'تعذّر حفظ المشاهدة. حاول مجددًا.';
+    $('status').textContent = 'تعذّر الانتقال إلى الحلقة التالية. حاول مجددًا.';
   });
   document.addEventListener('keydown', (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     autoAdvance.cancelVisible();
     showControls();
     const current = document.activeElement;
-    if (current?.closest?.('#episode-picker,#segment-editor')) return;
+    if (current?.closest?.('.player-panel')) return;
     if (current === $('volume') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     if (event.code === 'Space' && current?.tagName === 'BUTTON' && current !== $('play')) return;
     if (event.code === 'Space') {
@@ -229,12 +230,8 @@ export function mountVideoPlayer() {
         $('play'),
         $('forward'),
         $('mute'),
-        $('volume'),
-        $('speed'),
-        $('restart'),
-        $('pip'),
         $('episodes'),
-        $('segment-settings'),
+        $('player-settings'),
         $('full'),
         $('skip-segment'),
         $('next'),

@@ -1,0 +1,47 @@
+name: Browser preview
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build redesigned frontend
+        run: |
+          npm install --prefix frontend --no-audit --no-fund
+          npm run build --prefix frontend
+      - name: Install browser
+        run: |
+          npm install --prefix frontend --no-save --no-audit --no-fund playwright@1.58.2
+          npx --prefix frontend playwright install --with-deps chromium
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+      - name: Generate isolated test video
+        run: |
+          mkdir -p browser-preview
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x192232:s=960x540:r=12:d=120" -vf "drawbox=x=50:y=50:w=860:h=440:color=0x303b52:t=3,drawbox=x=0:y=420:w=960:h=120:color=0x10131a:t=fill,drawtext=text='PLAYBACK TEST - SAMPLE VIDEO':fontcolor=white:fontsize=32:x=(w-tw)/2:y=(h-th)/2,drawtext=text='%{pts\\:hms}':fontcolor=white:fontsize=25:x=(w-tw)/2:y=465" -c:v libx264 -pix_fmt yuv420p -preset ultrafast -movflags +faststart browser-preview/fixture.mp4
+      - name: Record and test Vue pages
+        run: |
+          (cd frontend && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173) > /tmp/anime-preview.log 2>&1 &
+          node tools/browser-preview.mjs
+      - name: Upload screenshots and recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anime-library-screen-preview
+          path: |
+            browser-preview/*.png
+            browser-preview/*.webm
+            browser-preview/results.json
+          if-no-files-found: warn
+          retention-days: 7

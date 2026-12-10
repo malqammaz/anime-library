@@ -31,3 +31,11 @@ export interface WatchIdentity {
   key: string;
   legacy: string;
 }
+
+export interface Library { anime: Anime[] }
+export interface LibraryRoute { ai?: number; ei?: number; missingEpisode?: boolean }
+export type ProgressRecords = Record<string, PlaybackRecord>;
+export interface DisplayProgress { seconds: number; duration: number | null; updated: number }
+export interface EpisodeEntry { show: Anime; index: number; item: Episode; position: number; watched: boolean; progress: DisplayProgress | null }
+export interface CatalogRow { show: Anime; index: number; entries: EpisodeEntry[]; count: number; resume: EpisodeEntry | undefined; state: 'completed' | 'watching' | 'unwatched'; name: string; search: string }
+export interface WatchChange extends WatchIdentity { watched: boolean }

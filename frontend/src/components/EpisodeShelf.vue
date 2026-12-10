@@ -23,6 +23,7 @@ const emit = defineEmits(['dismiss']);
               :src="item.thumbnail || show.image"
               alt=""
               loading="lazy"
+              decoding="async"
               referrerpolicy="no-referrer"
               @error="$event.target.hidden = true"
             /><span class="tile-play"><UiIcon name="play" /></span>

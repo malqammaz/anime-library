@@ -100,6 +100,7 @@ const sorts = [
               :src="show.image"
               alt=""
               loading="lazy"
+              decoding="async"
               referrerpolicy="no-referrer"
               @error="$event.target.hidden = true"
             />

@@ -4,7 +4,7 @@ import UiIcon from './components/UiIcon.vue';
 import { moveFocus } from './composables/useDirectionalFocus.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
-import { useCatalog } from './composables/useCatalog.js';
+import { useCatalog } from './composables/useCatalog.ts';
 import { useWatchHistory } from './composables/useWatchHistory.js';
 import { useEpisodePlayer } from './composables/useEpisodePlayer.js';
 import { usePreferences } from './composables/usePreferences.js';
@@ -68,6 +68,7 @@ watch(
     const focused = document.activeElement?.closest('main a[data-tv]');
     if (focused) focusedLinks.set(previousPath, focused.getAttribute('href'));
     void refreshProgress();
+    if (currentRoute.name !== 'episode') void loadCatalog();
     nextTick(() => {
       const previousLink = focusedLinks.get(path);
       const restored = [...document.querySelectorAll('main a[data-tv]')].find(
@@ -88,22 +89,27 @@ const missingRoute = computed(
       (currentRoute.name === 'series' && !anime.value) ||
       (currentRoute.name === 'episode' && !episode.value)),
 );
-const refreshAll = () => {
+let lastSharedRefresh = 0;
+const refreshAll = (force = false) => {
+  const now = Date.now();
+  if (!force && now - lastSharedRefresh < 30000) return;
+  lastSharedRefresh = now;
   void syncHistory();
-  void refreshProgress(true);
+  void refreshProgress(force);
   refreshPreferences();
 };
-const reconnect = () => { refreshAll(); if (catalogError.value) void loadCatalog(); };
+const onFocus = () => { refreshAll(); if (currentRoute.name !== 'episode') void loadCatalog(); };
+const reconnect = () => { refreshAll(true); if (currentRoute.name !== 'episode' || catalogError.value) void loadCatalog(true); };
 onMounted(async () => {
   window.addEventListener('message', handlePlayerMessage);
-  window.addEventListener('focus', refreshAll);
+  window.addEventListener('focus', onFocus);
   window.addEventListener('online', reconnect);
   refreshAll();
   await loadCatalog();
 });
 onUnmounted(() => {
   window.removeEventListener('message', handlePlayerMessage);
-  window.removeEventListener('focus', refreshAll);
+  window.removeEventListener('focus', onFocus);
   window.removeEventListener('online', reconnect);
 });
 </script>
@@ -144,7 +150,7 @@ onUnmounted(() => {
       >
         {{ title }}
       </h1>
-      <div v-if="catalogError" class="notice" role="status">{{ catalogError }} <button type="button" class="ui-button" @click="loadCatalog" data-tv>إعادة المحاولة</button></div>
+      <div v-if="catalogError" class="notice" role="status">{{ catalogError }} <button type="button" class="ui-button" @click="loadCatalog(true)" data-tv>إعادة المحاولة</button></div>
       <p v-if="watchError" class="notice" role="status">{{ watchError }}</p>
       <p v-if="preferenceError" class="notice" role="status">{{ preferenceError }}</p>
       <div

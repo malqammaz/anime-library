@@ -20,15 +20,22 @@ const allowedPage = raw => {
 // Parse HTML only. No scripts, ads, media players or downloads are executed.
 export async function fetchPage(raw, options = {}) {
   let url = allowedPage(raw);
+  const method = options.method || 'GET';
+  if (method !== 'GET' && (method !== 'POST' || url.pathname !== '/wp-admin/admin-ajax.php' || !(options.body instanceof URLSearchParams) || options.body.get('action') !== 'anime_pro_get_episodes_chunk')) {
+    throw new Error('Only public episode-list pagination POSTs are supported');
+  }
   for (let redirect = 0; redirect < 5; redirect++) {
     const response = await fetch(url, {
       signal: options.signal,
       redirect: 'manual',
-      headers: {'User-Agent': 'AnimeLibrarySync/1.0', Accept: 'text/html'},
+      method,
+      ...(method === 'POST' ? {body: options.body} : {}),
+      headers: {'User-Agent': 'AnimeLibrarySync/1.0', Accept: method === 'POST' ? 'application/json' : 'text/html'},
     });
     if ([301, 302, 303, 307, 308].includes(response.status)) {
       const target = response.headers.get('location');
       await response.body?.cancel();
+      if (method !== 'GET') throw new Error('Unexpected episode pagination redirect');
       if (!target) throw new Error('Redirect has no location');
       url = allowedPage(new URL(target, url));
       continue;
@@ -127,6 +134,7 @@ export async function main() {
       const reused = result.episodes.filter(e => e.alreadyUploaded).length;
       console.log(`Episodes: ${result.processed}, skipped ${reused} already on GitHub, ${errors} incomplete`);
       if (result.truncated || errors) failures.push({title: result.title, error: 'Partial extraction; existing data retained'});
+      for (const error of result.paginationErrors || []) failures.push({title: result.title, error});
     } catch (error) {
       failures.push({title: show.title || '', url: show.animeUrl, error: String(error.message)});
       console.error(`Anime ${index + 1} failed: ${error.message}`);

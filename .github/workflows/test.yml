@@ -21,3 +21,10 @@ jobs:
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/catalog-recovery.test.sql
       - name: Verify episode progress on disposable PostgreSQL
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/episode-progress.test.sql
+      - name: Verify playback summary migration
+        run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/episode-progress-ui.test.sql
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify frontend progress presentation
+        run: node --test tools/progress-presentation.test.mjs

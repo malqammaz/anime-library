@@ -168,7 +168,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
           $('player-heading').textContent = `${a.title} · ${e.title}`;
           setNextPlayback(a, ai, ei);
           $('video-dialog').showModal();
-          $('video-frame').src = `video-player.html?v=diagonal-fullscreen&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
+          $('video-frame').src = `video-player.html?v=larger-player-icons&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
         });
       }
       const artwork=document.createElement('span');

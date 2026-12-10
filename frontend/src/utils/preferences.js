@@ -120,13 +120,16 @@ export function syncPreferences() {
   const run = async () => {
     try {
       // Apply only changed fields/items, never overwrite another device's entire settings.
+      let updated = false;
       for (;;) {
         const first = readState().pending[0];
         if (!first) break;
         const remote = await callRpc('public_library_preferences', { change: first.change });
         const current = readState();
         store({ base: normalizePreferences(remote), pending: current.pending.filter(item => item.id !== first.id) });
+        updated = true;
       }
+      if (updated) return true; // A mutation already returned the authoritative shared settings.
       const remote = await callRpc('public_library_preferences', {});
       const current = readState();
       store({ base: normalizePreferences(remote), pending: current.pending });

@@ -21,7 +21,7 @@ const anime = computed(() => library.value.anime[route.value.ai]);
 const episode = computed(() => anime.value?.episodes[route.value.ei]);
 const home = computed(() => currentRoute.name === 'home');
 
-const title = computed(() => currentRoute.name === 'latest' ? 'أحدث الحلقات' : episode.value?.title || (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) || 'مكتبة الأنمي');
+const title = computed(() => episode.value?.title || (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) || 'مكتبة الأنمي');
 const {frame, playerUrl, playerMessage} =
   useEpisodePlayer({anime, episode, route, busy, watched, syncHistory});
 
@@ -60,7 +60,6 @@ onUnmounted(() => {
       <RouterLink to="/" class="stream-brand" data-tv>مكتبتي</RouterLink>
       <nav aria-label="التنقل الرئيسي">
         <RouterLink to="/" data-tv>المكتبة</RouterLink>
-        <RouterLink to="/latest" data-tv>أحدث الحلقات</RouterLink>
       </nav>
     </header>
     <main id="main">
@@ -71,7 +70,7 @@ onUnmounted(() => {
       <h1 v-if="!anime || episode || missingRoute" ref="heading" tabindex="-1" dir="auto">{{ title }}</h1>
       <p v-if="catalogError" role="status">{{ catalogError }}</p>
       <p v-if="watchError" role="status">{{ watchError }}</p>
-      <p v-if="currentRoute.name !== 'latest' && loading && (!library.anime.length || (!home && !anime))" role="status">جارٍ تحميل المكتبة…</p>
+      <p v-if="loading && (!library.anime.length || (!home && !anime))" role="status">جارٍ تحميل المكتبة…</p>
       <p v-else-if="missingRoute" role="status">تعذّر العثور على الصفحة.</p>
       <iframe v-else-if="playerUrl" ref="frame" class="inline-player" :src="playerUrl"
         title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>

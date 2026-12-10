@@ -13,7 +13,8 @@
   --radius: 12px;
   --button-radius: 8px;
   --transition: 180ms ease;
-  font-family: "Tajawal", "Cairo", "Inter", system-ui, "Segoe UI", sans-serif;
+  --ui-font: "Inter", "Tajawal", "Cairo", system-ui, "Segoe UI", sans-serif;
+  font-family: var(--ui-font);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }

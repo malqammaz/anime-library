@@ -20,7 +20,7 @@ onMounted(mountVideoPlayer);
       <div class="player-spacer"/>
       <button id="mute" class="icon-button" type="button" title="كتم الصوت" aria-label="كتم الصوت" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M15 9a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/><path class="sound-muted" d="m16 9 5 6m0-6-5 6"/></svg></button>
       <input id="volume" type="range" min="0" max="1" step=".05" value="1" aria-label="مستوى الصوت" title="مستوى الصوت">
-      <label class="speed-control"><span class="visually-hidden">سرعة التشغيل</span><select id="speed" aria-label="سرعة التشغيل" title="سرعة التشغيل"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+      <button id="speed" type="button" aria-label="سرعة التشغيل 1×" title="تغيير سرعة التشغيل">1×</button>
       <button id="restart" class="icon-button" type="button" title="إعادة من البداية" aria-label="إعادة من البداية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 7M3 5v7h7"/></svg></button>
       <button id="full" class="icon-button" type="button" aria-pressed="false" aria-label="ملء الشاشة" title="ملء الشاشة"><svg class="enter-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg><svg class="exit-symbol" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M20 4l-7 7m0-6v6h6M4 20l7-7m0 6v-6H5"/></svg></button>
     </div>
@@ -33,7 +33,7 @@ onMounted(mountVideoPlayer);
 <style>
   @import "../theme.css";
 * { box-sizing: border-box; }
-  html, body, #app { margin: 0; height: 100%; background: var(--background); color: #fff; font-size: 16px; font-family: "Tajawal", "Cairo", "Inter", system-ui, sans-serif; }
+  html, body, #app { margin: 0; height: 100%; background: var(--background); color: #fff; font-size: 16px; font-family: var(--ui-font); }
   main { position: relative; height: 100%; background: var(--background); }
   video { display: block; width: 100%; height: 100%; object-fit: contain; }
   .controls { position: absolute; inset: auto 0 0; padding: clamp(.65rem, 2.5vw, 2rem); background: linear-gradient(transparent, var(--background) 55%); }
@@ -79,7 +79,7 @@ onMounted(mountVideoPlayer);
   @keyframes spin { to { transform:rotate(360deg); } }
   #mute[aria-pressed="true"] .sound-waves, #mute[aria-pressed="false"] .sound-muted { display:none; }
   #volume { width:clamp(45px,8vw,95px); accent-color:var(--accent); min-width:0; }
-  .speed-control select { min-height:40px; background:#191719; color:#fff; border:1px solid #ffffff45; border-radius:var(--button-radius); padding:.25rem .35rem; }
+  #speed { min-height:40px; background:#191719; color:#fff; border:1px solid #ffffff45; border-radius:var(--button-radius); padding:.25rem .35rem; }
   .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; clip-path:inset(50%); overflow:hidden; }
   @media(max-width:550px) { .actions .icon-button { width:36px; min-height:40px; } .actions .icon-button svg { width:24px; height:24px; } #volume { width:45px; } .actions { flex-wrap:wrap; } .player-spacer { flex:1; } #next { bottom:8rem; } }
   @media(max-width:380px) { #volume { flex:1 1 40px; } .actions #time { font-size:.72rem; } }

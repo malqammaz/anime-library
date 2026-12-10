@@ -98,14 +98,16 @@ export function mountVideoPlayer() {
   $('restart').onclick = () => seek(0);
   $('mute').onclick = () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = .5; };
   $('volume').oninput = event => { video.volume = Number(event.target.value); video.muted = video.volume === 0; };
-  $('speed').onchange = event => { video.playbackRate = Number(event.target.value); };
+  const speeds = [.75,1,1.25,1.5,2];
+  $('speed').onclick = () => { video.playbackRate = speeds[(speeds.indexOf(video.playbackRate) + 1) % speeds.length]; };
   function updateAudio() {
     const muted = video.muted || video.volume === 0;
     $('mute').setAttribute('aria-pressed', String(muted));
     $('mute').setAttribute('aria-label', muted ? 'تشغيل الصوت' : 'كتم الصوت');
     $('mute').title = muted ? 'تشغيل الصوت' : 'كتم الصوت';
     $('volume').value = muted ? 0 : video.volume;
-    $('speed').value = String(video.playbackRate);
+    $('speed').textContent = video.playbackRate + '×';
+    $('speed').setAttribute('aria-label', 'سرعة التشغيل ' + video.playbackRate + '×');
   }
   video.addEventListener('volumechange', updateAudio);
   video.addEventListener('ratechange', updateAudio);
@@ -186,7 +188,8 @@ export function mountVideoPlayer() {
     cancelVisibleCountdown();
     showControls();
     const current = document.activeElement;
-    if (current === $('speed') || current === $('volume')) return;
+    if (current === $('volume') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (event.code === 'Space' && current?.tagName === 'BUTTON' && current !== $('play')) return;
     if (event.code === 'Space') {
       if (!event.repeat) $('play').click();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -225,9 +228,9 @@ export function mountVideoPlayer() {
   async function loadVideo(asset, key) {
     const token = ++loadToken;
     loadingVideo = true;
-    $('buffering').hidden = false;
     update();
     video.pause();
+    $('buffering').hidden = false;
     if (!/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
       $('buffering').hidden = true;
       $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>مكتبتي · الأنمي</title>
-  <link rel="stylesheet" href="style.css?v=20261130-rtl">
+  <link rel="stylesheet" href="style.css?v=player-popup">
 </head>
 <body>
   <a id="skip-content" class="skip-link" href="#main">انتقل إلى المحتوى</a>
@@ -62,13 +62,10 @@
     <footer id="watch-status" role="status">جارٍ تحميل سجل المشاهدة…</footer>
   </div>
 
-  <dialog id="video-dialog" aria-labelledby="player-heading">
-    <div class="player-header">
-      <h2 id="player-heading">مشغّل الحلقة</h2>
-      <button type="button" id="close-player" autofocus>إغلاق</button>
-    </div>
+  <dialog id="video-dialog" aria-label="مشغّل الحلقة">
+    <button type="button" id="close-player" aria-label="إغلاق المشغّل" title="إغلاق المشغّل" autofocus>×</button>
     <iframe id="video-frame" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
   </dialog>
-  <script type="module" src="app.js?v=larger-player-icons"></script>
+  <script type="module" src="app.js?v=player-popup"></script>
 </body>
 </html>

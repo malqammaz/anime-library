@@ -17,7 +17,7 @@ body { margin: 0; background: var(--background); color: var(--text); }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .shell { width: min(100% - 2rem, 77rem); margin-inline: auto; }
-.site-header, .site-nav, .brand, .tools, .player-header {
+.site-header, .site-nav, .brand, .tools {
   display: flex;
   align-items: center;
   gap: .75rem;
@@ -162,13 +162,28 @@ button:disabled { cursor: default; color: var(--muted); opacity: .75; }
 .empty { text-align: center; padding-block: 2rem; }
 .empty p { margin: 0 0 .5rem; }
 footer { margin-top: 3rem; padding-block: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
-#video-dialog { width: min(57rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); border: 1px solid var(--line); border-radius: 1rem; padding: .85rem; background: var(--surface); color: var(--text); }
+#video-dialog { width: min(57rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); border: 1px solid var(--line); border-radius: 1rem; position: relative; padding: 0; background: #090a10; color: var(--text); }
 #video-dialog::backdrop { background: #080910c9; }
-.player-header { justify-content: space-between; margin-bottom: .75rem; }
-.player-header h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 #video-frame { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 7rem); border: 0; border-radius: .6rem; background: black; }
 
 @media (max-width: 40rem) {
   .grid, .latest-episode-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
   .episodes .watched-toggle { margin: 0 .65rem .65rem; }
+}
+
+#close-player {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(9, 10, 16, .8);
+  color: #fff;
+  font-size: 1.75rem;
+  line-height: 1;
 }

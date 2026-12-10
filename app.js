@@ -165,7 +165,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
         link.addEventListener('click', event => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          $('player-heading').textContent = `${a.title} · ${e.title}`;
+
           setNextPlayback(a, ai, ei);
           $('video-dialog').showModal();
           $('video-frame').src = `video-player.html?v=larger-player-icons&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
@@ -240,7 +240,7 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     }
     if (current.asset) {
       setNextPlayback(current.anime, current.animeIndex, current.episodeIndex);
-      $('player-heading').textContent = `${current.anime.title} · ${current.anime.episodes[current.episodeIndex].title}`;
+
       playbackHash = current.href;
       location.hash = playbackHash;
       event.source.postMessage({type: 'play-next-episode', asset: current.asset, next: Boolean(nextPlayback)}, location.origin);

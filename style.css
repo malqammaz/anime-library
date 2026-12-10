@@ -196,3 +196,14 @@ html:has(#video-dialog[open]) { overflow: hidden; }
   #close-player { transition: opacity .18s ease; }
 }
 #video-dialog.controls-idle #close-player:not(:focus-visible) { opacity: 0; pointer-events: none; }
+
+.episode-actions { display: none; }
+.episode-intro { padding: clamp(1rem, 3vw, 1.5rem); gap: 1rem; }
+.episode-intro h1 { font-size: clamp(1.5rem, 4vw, 2.25rem); }
+.episode-intro .episode-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+#episode-watch { background: var(--accent); border-color: transparent; color: var(--background); font-weight: 800; }
+#episode-navigation { display: flex; flex-wrap: wrap; gap: .5rem; }
+#episode-navigation a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .7rem; }
+.links .source-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; min-height: 54px; padding: .55rem .85rem; overflow-wrap: anywhere; }
+.source-action { margin-inline-start: auto; color: var(--accent); font-size: .875rem; }
+.grid.links { gap: .5rem; }

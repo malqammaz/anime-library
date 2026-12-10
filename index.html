@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>مكتبتي · الأنمي</title>
-  <link rel="stylesheet" href="style.css?v=centered-player">
+  <link rel="stylesheet" href="style.css?v=episode-layout">
 </head>
 <body>
   <a id="skip-content" class="skip-link" href="#main">انتقل إلى المحتوى</a>
@@ -23,6 +23,10 @@
         <div>
           <h1 id="title" tabindex="-1">مكتبة الأنمي</h1>
           <p id="subtitle">ابحث عن أنمي لعرض حلقاته ومصادر المشاهدة.</p>
+        </div>
+        <div class="episode-actions">
+          <button id="episode-watch" type="button" aria-haspopup="dialog" hidden>▶ شاهد الآن</button>
+          <nav id="episode-navigation" aria-label="التنقل بين الحلقات" hidden></nav>
         </div>
         <div id="stats" class="stats" aria-label="إحصائيات المكتبة" hidden></div>
       </div>
@@ -66,6 +70,6 @@
     <button type="button" id="close-player" aria-label="إغلاق المشغّل" title="إغلاق المشغّل" autofocus>×</button>
     <iframe id="video-frame" title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
   </dialog>
-  <script type="module" src="app.js?v=centered-player"></script>
+  <script type="module" src="app.js?v=episode-layout"></script>
 </body>
 </html>

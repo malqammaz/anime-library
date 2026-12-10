@@ -1,6 +1,5 @@
 <script setup>
-import {computed, onMounted} from 'vue';
-import {useLatestEpisodes} from '../composables/useLatestEpisodes.js';
+import {computed} from 'vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import {useCollectionFilter} from '../composables/useCollectionFilter.js';
 import EpisodeShelf from '../components/EpisodeShelf.vue';
@@ -17,17 +16,6 @@ const continueWatching = computed(() => catalog.value.flatMap(({show, index, cou
   const position = show.episodes.findIndex(item => !props.watched.has(episodeKey(show, item)));
   return [{show, index, position, item: show.episodes[position]}];
 }).slice(0, 6));
-const {episodes: recent, loadMore} = useLatestEpisodes(6);
-onMounted(loadMore);
-const latest = computed(() => recent.value.map(item => ({
-  show: {
-    catalogId: item.anime_id,
-    title: item.animes?.title || 'أنمي',
-    image: /^https?:\/\//i.test(item.animes?.image_url ?? '') ? item.animes.image_url : null,
-  },
-  item: {number: item.number, title: 'الحلقة ' + item.number},
-})));
-
 const posters = computed(() => filter(catalog.value.map(entry => ({
   ...entry, name: entry.show.title, search: entry.show.title,
 }))));
@@ -37,7 +25,6 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
   <SearchToolbar v-model:query="query" v-model:order="order" placeholder="ابحث عن أنمي…" />
   <template v-if="!query.trim()">
     <EpisodeShelf label="متابعة المشاهدة" :entries="continueWatching" />
-    <EpisodeShelf label="أحدث الحلقات" :entries="latest" />
   </template>
   <section class="stream-section">
     <h2>جميع الأنميات</h2>
@@ -48,7 +35,7 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
       <span class="poster-details">
         <strong dir="auto">{{ show.title }}</strong>
         <span class="poster-count">{{ count }} من {{ show.episodes.length }} حلقة</span>
-        <progress v-if="count > 0" :value="count" :max="show.episodes.length" aria-label="تقدّم المشاهدة"></progress>
+        <progress dir="rtl" v-if="show.episodes.length > 0" :value="count" :max="show.episodes.length" aria-label="تقدّم المشاهدة"></progress>
       </span>
     </RouterLink>
   </div>
@@ -66,6 +53,20 @@ const posters = computed(() => filter(catalog.value.map(entry => ({
 .poster-details { display: flex; flex: 1; flex-direction: column; gap: .4rem; padding: .65rem .75rem .8rem; }
 .poster-details strong { overflow-wrap: anywhere; line-height: 1.4; }
 .poster-count { margin-block-start: auto; padding-block-start: .25rem; color: var(--muted); font-size: .85rem; }
-progress { width: 100%; height: .35rem; accent-color: var(--accent); }
+progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: .4rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--line);
+  color: var(--accent);
+  accent-color: var(--accent);
+}
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }
 @media (max-width: 38rem) { .stream-posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

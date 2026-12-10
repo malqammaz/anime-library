@@ -1,4 +1,5 @@
 import {createEpisodeProgress} from './episodeProgress.js';
+import {cacheProgress,readCachedProgress} from './progressSummary.js';
 
 export function mountVideoPlayer() {
   const $ = id => document.getElementById(id);
@@ -6,7 +7,15 @@ export function mountVideoPlayer() {
   const controls = document.querySelector('.controls');
   const params = new URLSearchParams(location.search);
   const asset = params.get('asset') ?? '';
-  const progress = createEpisodeProgress();
+  const progress = createEpisodeProgress((key, record) => {
+    cacheProgress({...readCachedProgress(), [key]:record});
+    if (window.parent !== window) window.parent.postMessage({type:'playback-progress-saved',key,record}, location.origin);
+  });
+  function setTitle(title) {
+    $('player-title').textContent = typeof title === 'string' ? title : '';
+    $('player-title').hidden = !$('player-title').textContent;
+  }
+  setTitle(params.get('title'));
   let loadingVideo = true;
   let lastSaveAt = 0;
   let loadToken = 0;
@@ -84,6 +93,25 @@ export function mountVideoPlayer() {
     if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, time));
   }
   $('seek').oninput = event => seek(Number(event.target.value));
+  $('backward').onclick = () => seek(video.currentTime - 10);
+  $('forward').onclick = () => seek(video.currentTime + 10);
+  $('restart').onclick = () => seek(0);
+  $('mute').onclick = () => { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = .5; };
+  $('volume').oninput = event => { video.volume = Number(event.target.value); video.muted = video.volume === 0; };
+  $('speed').onchange = event => { video.playbackRate = Number(event.target.value); };
+  function updateAudio() {
+    const muted = video.muted || video.volume === 0;
+    $('mute').setAttribute('aria-pressed', String(muted));
+    $('mute').setAttribute('aria-label', muted ? 'تشغيل الصوت' : 'كتم الصوت');
+    $('mute').title = muted ? 'تشغيل الصوت' : 'كتم الصوت';
+    $('volume').value = muted ? 0 : video.volume;
+    $('speed').value = String(video.playbackRate);
+  }
+  video.addEventListener('volumechange', updateAudio);
+  video.addEventListener('ratechange', updateAudio);
+  updateAudio();
+  for (const event of ['waiting','stalled','seeking']) video.addEventListener(event, () => { $('buffering').hidden = false; });
+  for (const event of ['canplay','playing','seeked','pause','ended','error']) video.addEventListener(event, () => { $('buffering').hidden = true; });
   let hideTimer;
   function showControls() {
     clearTimeout(hideTimer);
@@ -143,6 +171,7 @@ export function mountVideoPlayer() {
       $('next').hidden = true;
       $('status').textContent = '';
       $('play').focus();
+      setTitle(event.data.title);
       savePosition();
       void loadVideo(event.data.asset, event.data.progress);
       return;
@@ -157,12 +186,13 @@ export function mountVideoPlayer() {
     cancelVisibleCountdown();
     showControls();
     const current = document.activeElement;
+    if (current === $('speed') || current === $('volume')) return;
     if (event.code === 'Space') {
       if (!event.repeat) $('play').click();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       seek(video.currentTime + (event.key === 'ArrowRight' ? 5 : -5));
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      const options = [$('seek'), $('play'), $('full'), $('next')].filter(control => !control.disabled && !control.hidden);
+      const options = [$('seek'), $('backward'), $('play'), $('forward'), $('mute'), $('volume'), $('speed'), $('restart'), $('full'), $('next')].filter(control => !control.disabled && !control.hidden);
       const index = options.indexOf(current);
       const offset = event.key === 'ArrowUp' ? -1 : 1;
       (index < 0 ? $('play') : options[index + offset])?.focus();
@@ -178,7 +208,7 @@ export function mountVideoPlayer() {
   update();
   stage.focus();
   function savePosition() {
-    if (!loadingVideo && video.readyState >= 1) progress.save(video.currentTime);
+    if (!loadingVideo && video.readyState >= 1) progress.save(video.currentTime, video.duration);
   }
 
   video.addEventListener('timeupdate', () => {
@@ -195,9 +225,11 @@ export function mountVideoPlayer() {
   async function loadVideo(asset, key) {
     const token = ++loadToken;
     loadingVideo = true;
+    $('buffering').hidden = false;
     update();
     video.pause();
     if (!/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
+      $('buffering').hidden = true;
       $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
       return;
     }
@@ -208,6 +240,7 @@ export function mountVideoPlayer() {
       if (token !== loadToken) return;
       if (saved > 0 && saved < video.duration - 3) video.currentTime = saved;
       loadingVideo = false;
+      $('buffering').hidden = true;
       lastSaveAt = performance.now();
       update();
       video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لبدء الحلقة.'; });

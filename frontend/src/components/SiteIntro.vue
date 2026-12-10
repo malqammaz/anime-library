@@ -33,15 +33,15 @@ onMounted(async () => {
   color: var(--text);
   font-size: 1.8rem;
   font-weight: 800;
-  animation: clear-intro 4s ease both;
+  animation: clear-intro .75s ease both;
 }
-.site-intro img { animation: reveal-icon .6s cubic-bezier(.2,.75,.2,1) both; }
+.site-intro img { animation: reveal-icon .35s cubic-bezier(.2,.75,.2,1) both; }
 @keyframes reveal-icon {
   from { opacity: 0; transform: translateY(12px) scale(.8); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes clear-intro {
-  0%, 88% { opacity: 1; }
+  0%, 50% { opacity: 1; }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .site-intro { display: none; } }

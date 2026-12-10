@@ -37,7 +37,7 @@ const order = defineModel('order', { type: String, required: true });
   display: flex;
   flex-wrap: wrap;
   gap: 0.7rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.55rem;
 }
 .search-field {
   display: flex;
@@ -93,8 +93,10 @@ const order = defineModel('order', { type: String, required: true });
   pointer-events: none;
 }
 @media (max-width: 32rem) {
-  .search-field {
-    flex-basis: 100%;
-  }
+  .stream-toolbar { gap: 0.4rem; }
+  .search-field { flex: 1 1 8rem; min-width: 0; padding-inline: 0.5rem; gap: 0.35rem; }
+  .sort-control { flex: 0 1 45%; min-width: 0; }
+  .sort-control select { font-size: 0.8rem; text-overflow: ellipsis; padding-inline-start: 0.5rem; }
+  .search-field input { font-size: 0.85rem; }
 }
 </style>

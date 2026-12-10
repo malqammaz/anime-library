@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {catalogRows,continueEntries,latestEntries,percent,formatTime,keyFor} from '../frontend/src/player/progressSummary.js';
+import {catalogRows,continueEntries,latestEntries,latestGroups,percent,formatTime,keyFor} from '../frontend/src/player/progressSummary.js';
 import {episodeKey} from '../watch-history.js';
 
 const anime = [{catalogId:'2',title:'Example',episodes:[{number:1},{number:2,addedOrder:10},{number:3,addedOrder:30}]},
@@ -25,3 +25,5 @@ test('unknown duration does not invent a percentage',()=>{
   assert.equal(formatTime(100),'1:40');
   assert.equal(keyFor(anime[0],anime[0].episodes[1]),'["2","2"]');
 });
+
+test('recent shelf groups repeated series without changing true recency',()=>{const groups=latestGroups(catalogRows(anime,new Set(),{}));assert.deepEqual(groups.map(e=>e.item.addedOrder),[30,20]);assert.deepEqual(groups.map(e=>e.recentCount),[2,1]);});

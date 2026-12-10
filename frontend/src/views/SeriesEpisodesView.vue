@@ -28,10 +28,16 @@ const query = ref(''),
   layout = ref(props.preferences.layout),
   range = ref(0);
 const pageSize = EPISODES_PER_PAGE;
+function hasEpisodeNumber(item) {
+  const normalize = value => String(value).replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776)).trim();
+  const title = normalize(item.title), number = normalize(item.number);
+  return title === number || title === 'الحلقة ' + number || title.toLowerCase() === 'episode ' + number;
+}
 watch([query, order], () => {
   range.value = 0;
 });
-watch(layout, (value) => emit('preferences', { layout: value }));
+watch(() => props.preferences.layout, (value) => { layout.value = value; });
+watch(layout, (value) => { if (value !== props.preferences.layout) emit('preferences', { layout: value }); });
 const favorite = computed(() => props.preferences.favorites.includes(showKey(props.anime)));
 const hidden = computed(() => props.preferences.dismissed.includes(showKey(props.anime)));
 const entries = computed(() =>
@@ -189,7 +195,7 @@ const sorts = [
             alt=""
             referrerpolicy="no-referrer"
             @error="$event.target.hidden = true"
-          /><span class="episode-number">{{ entry.item.number }}</span>
+          /><span v-if="!hasEpisodeNumber(entry.item)" class="episode-number">{{ entry.item.number }}</span>
           <span class="episode-info"
             ><strong dir="auto">{{ entry.item.title }}</strong>
             <small v-if="entry.watched" class="watched-text"
@@ -217,12 +223,12 @@ const sorts = [
           :class="{ watched: entry.watched }"
           :disabled="!watchReady"
           :aria-pressed="entry.watched"
+          :aria-label="(entry.watched ? 'إلغاء علامة المشاهدة: ' : 'وضع علامة كمُشاهد: ') + entry.item.title"
+          :title="entry.watched ? 'إلغاء علامة المشاهدة' : 'وضع علامة كمُشاهد'"
           @click="emit('set-watched', watchIdentity(anime, entry.item), !entry.watched)"
           data-tv
         >
-          <UiIcon v-if="entry.watched" name="check" />{{
-            entry.watched ? 'تمت المشاهدة' : 'وضع علامة كمُشاهد'
-          }}
+          <UiIcon :name="entry.watched ? 'check' : 'circle'" /><span class="watch-label">{{ entry.watched ? 'تمت المشاهدة' : 'وضع علامة كمُشاهد' }}</span>
         </button>
       </div>
     </div>
@@ -406,18 +412,27 @@ const sorts = [
     min-height: 0;
     align-items: flex-start;
   }
-  .stream-episode {
-    flex-wrap: wrap;
-  }
-  .watch-toggle {
-    margin-inline-start: auto;
-  }
+  .stream-episode { gap: 0.35rem; padding: 0.35rem; flex-wrap: nowrap; }
+  .stream-entry { gap: 0.45rem; padding: 0.3rem; }
+  .episode-info { gap: 0.15rem; }
+  .episode-info strong { font-size: 0.95rem; }
+  .episode-info small { font-size: 0.76rem; }
+  .episode-number { min-width: 32px; min-height: 36px; font-size: 0.85rem; }
+  .episode-play { font-size: 1rem; }
+  .watch-toggle { min-width: 44px; min-height: 44px; width: 44px; padding: 0; margin-inline-start: auto; font-size: 1rem; }
+  .watch-label { display: none; }
+  .hero-content { gap: 0.45rem; }
+  .hero-content h1 { font-size: clamp(1.15rem, 5vw, 1.65rem); }
+  .hero-content p { font-size: 0.82rem; }
+  .hero-content .ui-button { font-size: 0.8rem; padding: 0.4rem 0.6rem; }
+  .series-header { gap: 0.75rem; padding: 0.75rem; }
+  .grid .watch-toggle { align-self: end; }
   .episode-list.grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid .stream-entry {
-    flex-wrap: wrap;
-  }
+  .grid .stream-entry { flex-wrap: wrap; }
+  .grid .episode-thumb { width: 100%; }
+  .episode-thumb { width: min(70px, 19vw); }
   .grid .episode-info {
     flex-basis: 65%;
   }

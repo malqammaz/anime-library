@@ -124,55 +124,6 @@ onMounted(mountVideoPlayer);
             <path class="sound-muted" d="m16 9 5 6m0-6-5 6" />
           </svg>
         </button>
-        <input
-          id="volume"
-          type="range"
-          min="0"
-          max="1"
-          step=".05"
-          value="1"
-          aria-label="مستوى الصوت"
-          title="مستوى الصوت"
-        />
-        <button id="speed" type="button" aria-label="سرعة التشغيل 1×" title="تغيير سرعة التشغيل">
-          1×
-        </button>
-        <button
-          id="restart"
-          class="icon-button"
-          type="button"
-          title="إعادة من البداية"
-          aria-label="إعادة من البداية"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <path d="M3 12a9 9 0 1 1 3 7M3 5v7h7" />
-          </svg>
-        </button>
-        <button
-          id="pip"
-          class="icon-button"
-          type="button"
-          title="صورة داخل صورة"
-          aria-label="صورة داخل صورة"
-          hidden
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <rect x="12" y="12" width="7" height="6" rx="1" fill="currentColor" />
-          </svg>
-        </button>
         <button
           id="episodes"
           class="icon-button"
@@ -191,22 +142,8 @@ onMounted(mountVideoPlayer);
             <path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" />
           </svg>
         </button>
-        <button
-          id="segment-settings"
-          class="icon-button"
-          type="button"
-          aria-label="تحديد المقدمة والنهاية"
-          title="تحديد المقدمة والنهاية"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <path d="M4 6v12m16-12v12M8 12h8m-4-4 4 4-4 4" />
-          </svg>
+        <button id="player-settings" class="icon-button" type="button" aria-label="إعدادات المشغّل" title="إعدادات المشغّل" aria-expanded="false" aria-controls="player-settings-panel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
         </button>
         <button
           id="full"
@@ -242,6 +179,80 @@ onMounted(mountVideoPlayer);
       </svg>
     </button>
     <button id="skip-segment" type="button" hidden></button>
+    <section id="player-settings-panel" class="player-panel" dir="rtl" aria-label="إعدادات المشغّل" hidden>
+      <div class="panel-heading"><strong>إعدادات المشغّل</strong><button id="close-player-settings" type="button" aria-label="إغلاق الإعدادات">×</button></div>
+      <div class="player-setting-row"><label for="volume">مستوى الصوت</label>        <input
+          id="volume"
+          type="range"
+          min="0"
+          max="1"
+          step=".05"
+          value="1"
+          aria-label="مستوى الصوت"
+          title="مستوى الصوت"
+        />
+</div>
+      <div class="player-setting-row"><span>سرعة التشغيل</span>        <button id="speed" type="button" aria-label="سرعة التشغيل 1×" title="تغيير سرعة التشغيل">
+          1×
+        </button>
+</div>
+              <button
+          id="restart"
+          class="menu-action"
+          type="button"
+          title="إعادة من البداية"
+          aria-label="إعادة من البداية"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 1 1 3 7M3 5v7h7" />
+          </svg><span>إعادة من البداية</span>
+        </button>
+
+              <button
+          id="pip"
+          class="menu-action"
+          type="button"
+          title="صورة داخل صورة"
+          aria-label="صورة داخل صورة"
+          hidden
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <rect x="12" y="12" width="7" height="6" rx="1" fill="currentColor" />
+          </svg><span>صورة داخل صورة</span>
+        </button>
+
+              <button
+          id="segment-settings"
+          class="menu-action"
+          type="button"
+          aria-label="تحديد المقدمة والنهاية"
+          title="تحديد المقدمة والنهاية"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <path d="M4 6v12m16-12v12M8 12h8m-4-4 4 4-4 4" />
+          </svg><span>تحديد المقدمة والنهاية</span>
+        </button>
+
+    </section>
     <section id="episode-picker" class="player-panel" dir="rtl" aria-label="اختيار حلقة" hidden>
       <div class="panel-heading">
         <strong>الحلقات</strong
@@ -271,7 +282,7 @@ onMounted(mountVideoPlayer);
       <div class="segment-buttons">
         <button id="segment-start" type="button">حدد البداية</button
         ><button id="segment-end" type="button">احفظ النهاية</button
-        ><button id="segment-clear" type="button">حذف التحديد المحلي</button>
+        ><button id="segment-clear" type="button">حذف التحديد المشترك</button>
       </div>
     </section>
     <p id="status" role="status"></p>
@@ -371,7 +382,7 @@ input:focus-visible {
 #next {
   position: absolute;
   right: clamp(0.65rem, 2.5vw, 2rem);
-  bottom: 7rem;
+  bottom: calc(var(--controls-height, 100px) + 0.5rem);
 }
 #stage:has(.controls.idle) #next {
   bottom: 1.25rem;
@@ -511,7 +522,7 @@ input:focus-visible {
     flex: 1;
   }
   #next {
-    bottom: 8rem;
+    bottom: calc(var(--controls-height, 100px) + 0.5rem);
   }
 }
 @media (max-width: 380px) {
@@ -576,6 +587,7 @@ input:focus-visible {
 }
 #timeline-preview {
   position: absolute;
+  max-width: 100%;
   bottom: 100%;
   transform: translateX(-50%);
   background: #161416ed;
@@ -600,7 +612,7 @@ input:focus-visible {
 #skip-segment {
   position: absolute;
   left: clamp(0.65rem, 2.5vw, 2rem);
-  bottom: 7rem;
+  bottom: calc(var(--controls-height, 100px) + 0.5rem);
   background: #191719e8;
   color: #fff;
 }
@@ -661,7 +673,7 @@ input:focus-visible {
 }
 @media (max-width: 550px) {
   #skip-segment {
-    bottom: 8.5rem;
+    bottom: calc(var(--controls-height, 100px) + 0.5rem);
   }
   .player-panel {
     bottom: 1rem;
@@ -676,5 +688,36 @@ input:focus-visible {
   .player-spacer {
     display: none;
   }
+}
+
+/* Keep primary playback actions visible; secondary actions live in a labeled panel. */
+#stage { overflow: hidden; }
+.controls { padding: 1.5rem clamp(0.5rem, 1.8vw, 1rem) 0.55rem; }
+.actions { flex-wrap: wrap; gap: 0.25rem; }
+.actions .icon-button { width: 44px; min-height: 44px; }
+.actions .icon-button svg { width: 25px; height: 25px; }
+.player-panel { z-index: 6; inset: auto 0.75rem 0.75rem auto; width: min(24rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); overscroll-behavior: contain; }
+.player-panel .panel-heading button { min-width: 44px; min-height: 44px; padding: 0; }
+.player-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; padding: 0.35rem 0; min-height: 44px; }
+#player-settings-panel #volume { flex: 0 1 50%; width: 50%; min-height: 44px; }
+#player-settings-panel #speed { min-width: 60px; min-height: 44px; }
+.menu-action { width: 100%; display: flex; gap: 0.6rem; align-items: center; text-align: start; margin-block: 0.3rem; min-height: 44px; }
+.menu-action svg { width: 23px; height: 23px; flex: none; }
+#player-settings[aria-expanded='true'] { color: var(--focus); background: var(--raised); }
+#seek { margin-inline: 0; }
+#timeline-image { max-width: 100%; }
+#next, #skip-segment { max-width: calc(100% - 1rem); }
+@media (max-width: 650px) {
+  .controls { padding: 0.7rem 0.4rem 0.3rem; }
+  .actions { justify-content: space-between; gap: 0; }
+  .actions #time { order: -1; flex-basis: 100%; font-size: 0.72rem; line-height: 1.1; }
+  .actions .icon-button { width: 44px; min-height: 44px; }
+  .actions .icon-button svg { width: 23px; height: 23px; }
+  .player-spacer { display: none; }
+  #seek { height: 25px; }
+  #next, #skip-segment { font-size: 0.82rem; padding: 0.3rem 0.5rem; }
+  #next-countdown:not([hidden]) { min-width: 1.5rem; padding: 0; }
+  #skip-segment { bottom: calc(var(--controls-height, 100px) + 3.6rem); }
+  #stage:has(.controls.idle) #skip-segment { bottom: 4.6rem; }
 }
 </style>

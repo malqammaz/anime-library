@@ -108,6 +108,7 @@ try {
    await page.getByRole('link',{name:'المكتبة',exact:true}).first().click();
    await page.locator('.stream-poster').first().waitFor();
  });
+ await check('Compact resume and grouped recent releases',async()=>{assert.equal(await page.locator('.resume.single').count(),1);assert.ok(await page.locator('.recent-count').count()>0);assert.ok(await page.locator('.recent-series').count()>0);});
  await shot(page,'01-home-desktop');await page.waitForTimeout(1600);
  await check('Search and watching filter',async()=>{const q=page.locator('input[type=search]').first();await q.fill('Crimson');assert.equal(await page.locator('.stream-poster').count(),1);await q.fill('');await page.getByRole('button',{name:'أشاهد الآن'}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();});
  await page.locator('.stream-poster').first().click();
@@ -122,8 +123,9 @@ try {
  await frame.locator('video').waitFor();
  await check('Player resumes from shared sample progress and loads alternatives',async()=>{await frame.locator('video').evaluate(v=>new Promise((resolve,reject)=>{const end=Date.now()+12000;const timer=setInterval(()=>{if(v.readyState>=2&&v.currentTime>=18){clearInterval(timer);resolve();}else if(Date.now()>end){clearInterval(timer);reject(Error('Video failed to resume'));}},100);}));await page.locator('.source-card.internal').waitFor();assert.equal(await page.locator('a.source-card').count(),1);});
  await page.mouse.move(500,350);await shot(page,'04-player-desktop');await page.waitForTimeout(1000);
- await check('Player speed, mute and seek controls',async()=>{await frame.locator('#speed').click();assert.equal(await frame.locator('video').evaluate(v=>v.playbackRate),1.25);await frame.locator('#mute').click();assert.equal(await frame.locator('video').evaluate(v=>v.muted),true);await frame.locator('#restart').click();assert.ok(await frame.locator('video').evaluate(v=>v.currentTime)<2);});
- await check('Episode picker and timeline timestamp',async()=>{await frame.locator('#episodes').click();assert.equal(await frame.locator('.episode-option').count(),5);await frame.locator('#close-episodes').click();await frame.locator('#seek').hover();await frame.locator('#timeline-preview').waitFor({state:'visible'});});
+ await check('Player speed, mute and seek controls',async()=>{await frame.locator('#player-settings').click();await frame.locator('#speed').click();assert.equal(await frame.locator('video').evaluate(v=>v.playbackRate),1.25);await frame.locator('#restart').click();assert.ok(await frame.locator('video').evaluate(v=>v.currentTime)<2);await frame.locator('#close-player-settings').click();await frame.locator('#mute').click();assert.equal(await frame.locator('video').evaluate(v=>v.muted),true);});
+ await check('Settings panel keyboard focus and escape',async()=>{await frame.locator('#player-settings').click();await frame.locator('#player-settings-panel').waitFor({state:'visible'});await frame.locator('#close-player-settings').press('Escape');await frame.locator('#player-settings-panel').waitFor({state:'hidden'});assert.equal(await frame.locator('#player-settings').evaluate(el=>el===el.ownerDocument.activeElement),true);});
+ await check('Episode picker and timeline timestamp',async()=>{await frame.locator('#episodes').click();assert.equal(await frame.locator('.episode-option').count(),5);await frame.locator('#close-episodes').click();await frame.locator('#seek').hover();await frame.locator('#timeline-preview').waitFor({state:'visible'});for(const x of [1, (await frame.locator('#seek').boundingBox()).width-1]){await frame.locator('#seek').hover({position:{x,y:10}});assert.ok(await frame.locator('#timeline-preview').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;}));}});
  await check('Countdown shows and mouse cancels it',async()=>{
    await frame.locator('video').evaluate(v=>{v.currentTime=45;v.play();});
    await frame.locator('#next-countdown').waitFor({state:'visible'});
@@ -139,7 +141,16 @@ try {
  await mp.goto(base);await mp.locator('.stream-poster').first().waitFor();await mp.waitForTimeout(1000);
  await check('Mobile layout has no horizontal page overflow',async()=>{assert.ok(await mp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));});
  await shot(mp,'07-mobile-home');
- await mp.locator('.stream-poster').first().click();await mp.locator('.series-header h1').waitFor();await shot(mp,'08-mobile-series');
+ await check('Mobile filter bar remains on one line and touch targets are large',async()=>{assert.equal(await mp.locator('.filters').evaluate(el=>new Set([...el.children].map(c=>Math.round(c.getBoundingClientRect().top))).size),1);assert.ok(await mp.locator('.favorite-button').first().evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44));});
+ await mp.locator('.stream-poster').first().click();await mp.locator('.series-header h1').waitFor();
+ await check('Mobile episode rows have compact labeled toggles and no duplicate numbers',async()=>{assert.equal(await mp.locator('.episode-number').count(),0);assert.equal(await mp.locator('.watch-label').first().isVisible(),false);assert.ok(await mp.locator('.watch-toggle').first().evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44&&Boolean(el.getAttribute('aria-label'))));});
+ await shot(mp,'08-mobile-series');
+ await mp.locator('.series-header .ui-button.primary').click();
+ const mf=mp.frameLocator('iframe.inline-player');
+ await mf.locator('#play').waitFor();
+ await check('Mobile player controls and settings fit within the player',async()=>{await mf.locator('video').evaluate(v=>new Promise((resolve,reject)=>{const end=Date.now()+12000;const timer=setInterval(()=>{if(v.readyState>=2){clearInterval(timer);v.pause();resolve();}else if(Date.now()>end){clearInterval(timer);reject(Error('Mobile video not ready'));}},100);}));await mf.locator('#player-settings').click();assert.ok(await mf.locator('#player-settings-panel').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;}));await shot(mp,'09-mobile-player-settings');await mf.locator('#close-player-settings').click();assert.ok(await mf.locator('.actions').evaluate(el=>[...el.querySelectorAll('button:not([hidden])')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1;})));});
+ await shot(mp,'10-mobile-player');
+ await mp.getByRole('link',{name:'الإعدادات'}).click();await mp.locator('.settings').waitFor();await shot(mp,'11-mobile-settings');
 }finally{
  if(mobile)await mobile.close();
  if(context)await context.close();

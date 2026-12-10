@@ -18,7 +18,7 @@ html {
   min-height: 4.5rem;
   background: var(--background);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
 }
 .stream-header nav {
   display: flex;
@@ -61,11 +61,11 @@ p {
   color: var(--muted);
 }
 .stream-section {
-  margin-block: 2rem;
+  margin-block: clamp(1rem, 2vw, 1.5rem);
 }
 .stream-section h2 {
   font-size: clamp(1.15rem, 2vw, 1.65rem);
-  margin: 0 0 1rem;
+  margin: 0 0 0.55rem;
 }
 .section-head {
   display: flex;
@@ -170,7 +170,7 @@ p {
   height: 0.35rem;
   border: solid var(--muted);
   border-width: 0 0 1px 1px;
-  transform: rotate(135deg);
+  transform: rotate(45deg);
 }
 .stream-crumbs a,
 .stream-crumbs [aria-current='page'] bdi {
@@ -255,9 +255,13 @@ p {
     width: calc(100% - 1.25rem);
   }
   .stream-header {
-    min-height: 3.75rem;
-    margin-bottom: 1rem;
+    min-height: 3.5rem;
+    margin-bottom: 0.65rem;
   }
+  .stream-section { margin-block: 0.9rem; }
+  h1 { margin-bottom: 0.6rem; }
+  .stream-crumbs { margin-block-end: 0.35rem; }
+  .section-head { gap: 0.4rem; }
   .skeleton-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

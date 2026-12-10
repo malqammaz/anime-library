@@ -17,6 +17,24 @@ export function mountPlayerExtras({
     pickerToggle = $('episodes'),
     skip = $('skip-segment');
   const marker = $('segment-status');
+  const menu = $('player-settings-panel'), menuToggle = $('player-settings');
+  const editor = $('segment-editor');
+  function setMenu(open, focus = true) {
+    if (!menu || !menuToggle) return;
+    menu.hidden = !open;
+    menuToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      if (picker) picker.hidden = true;
+      if (editor) editor.hidden = true;
+      if (focus) menu.querySelector('#close-player-settings')?.focus();
+    } else if (focus) menuToggle.focus();
+  }
+  if (menuToggle) menuToggle.onclick = () => setMenu(menu.hidden);
+  if ($('close-player-settings')) $('close-player-settings').onclick = () => setMenu(false);
+  if (typeof ResizeObserver !== 'undefined') {
+    const controls = document.querySelector('.controls');
+    if (controls) new ResizeObserver(() => stage.style.setProperty('--controls-height', controls.offsetHeight + 'px')).observe(controls);
+  }
   let key,
     segments = [],
     thumbnails = [],
@@ -46,7 +64,8 @@ export function mountPlayerExtras({
     }
     if (pickerToggle) pickerToggle.hidden = !list?.children.length;
     if (picker) picker.hidden = true;
-    if ($('segment-editor')) $('segment-editor').hidden = true;
+    if (editor) editor.hidden = true;
+    setMenu(false, false);
   }
   function ranges() {
     const custom = key ? readPreferences().segments[key] : null;
@@ -74,7 +93,7 @@ export function mountPlayerExtras({
       const rect = slider.getBoundingClientRect(),
         fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       const time = fraction * video.duration;
-      timeline.style.left = fraction * 100 + '%';
+
       $('timeline-time').textContent = formatTime(time);
       const img = $('timeline-image');
       const cue = thumbnails.find((t) => time >= t.start && time < t.end);
@@ -83,6 +102,11 @@ export function mountPlayerExtras({
         img.hidden = false;
       } else img.hidden = true;
       timeline.hidden = false;
+      // Measure the actual tooltip, including any thumbnail, and keep it inside the track.
+      const track = timeline.parentElement.getBoundingClientRect();
+      const half = timeline.offsetWidth / 2;
+      const center = rect.left - track.left + fraction * rect.width;
+      timeline.style.left = Math.max(half, Math.min(track.width - half, center)) + 'px';
     });
     slider.addEventListener('pointerleave', () => {
       timeline.hidden = true;
@@ -103,6 +127,8 @@ export function mountPlayerExtras({
     pickerToggle.onclick = () => {
       picker.hidden = !picker.hidden;
       if (!picker.hidden) {
+        setMenu(false, false);
+        if (editor) editor.hidden = true;
         const current = list.querySelector('[aria-current]');
         current?.scrollIntoView({ block: 'nearest' });
         current?.focus();
@@ -147,32 +173,34 @@ export function mountPlayerExtras({
     };
   if ($('segment-settings'))
     $('segment-settings').onclick = () => {
-      const editor = $('segment-editor');
-      editor.hidden = !editor.hidden;
-      if (!editor.hidden) $('segment-kind')?.focus();
+      editor.hidden = false;
+      setMenu(false, false);
+      if (picker) picker.hidden = true;
+      $('segment-kind')?.focus();
     };
   if ($('close-segments'))
     $('close-segments').onclick = () => {
       $('segment-editor').hidden = true;
-      $('segment-settings')?.focus();
+      setMenu(true);
     };
   document.addEventListener('keydown', (event) => {
     const panel = document.activeElement?.closest?.('.player-panel');
-    if (panel && !panel.hidden && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
-      const options = [...panel.querySelectorAll('button:not([disabled]), select')];
+    if (panel && !panel.hidden && document.activeElement?.tagName !== 'SELECT' && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      const options = [...panel.querySelectorAll('button:not([disabled]), select, input')].filter(node => node.getClientRects().length);
       const index = options.indexOf(document.activeElement);
       const direction = event.key === 'ArrowUp' ? -1 : 1;
       options[Math.max(0, Math.min(options.length - 1, index + direction))]?.focus();
       event.preventDefault();
     }
     if (event.key === 'Escape') {
+      if (menu && !menu.hidden) { setMenu(false); event.preventDefault(); return; }
       if (picker && !picker.hidden) {
         picker.hidden = true;
         pickerToggle?.focus();
       }
       if ($('segment-editor') && !$('segment-editor').hidden) {
         $('segment-editor').hidden = true;
-        $('segment-settings')?.focus();
+        setMenu(true);
       }
     }
   });

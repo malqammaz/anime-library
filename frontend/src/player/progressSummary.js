@@ -101,3 +101,13 @@ export function latestEntries(rows, limit = 8) {
     .sort((a, b) => b.item.addedOrder - a.item.addedOrder)
     .slice(0, limit);
 }
+
+// Group the recent episode window, retaining the latest episode and the number of recent releases.
+export function latestGroups(rows, limit = 8) {
+  const groups = new Map();
+  for (const entry of latestEntries(rows, limit)) {
+    if (groups.has(entry.index)) groups.get(entry.index).recentCount++;
+    else groups.set(entry.index, { ...entry, recentCount: 1 });
+  }
+  return [...groups.values()];
+}

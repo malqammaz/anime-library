@@ -173,7 +173,7 @@ onUnmounted(() => {
           class="inline-player"
           :src="playerUrl"
           title="مشغّل فيديو الحلقة"
-          allow="autoplay; fullscreen"
+          allow="autoplay; fullscreen; picture-in-picture"
           allowfullscreen
         />
         <nav v-if="episode" class="episode-nav" aria-label="التنقل بين الحلقات">

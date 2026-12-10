@@ -157,10 +157,8 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
           event.preventDefault();
           $('player-heading').textContent = `${a.title} · ${e.title}`;
           nextPlayback = a.episodes[ei + 1] ? {key: episodeKey(a, e), href: `#anime/${ai}/episode/${ei + 1}`} : null;
-          $('next-playback').hidden = true;
-          $('next-playback-status').textContent = '';
           $('video-dialog').showModal();
-          $('video-frame').src = `video-player.html?v=next-episode&asset=${encodeURIComponent(item.asset)}`;
+          $('video-frame').src = `video-player.html?v=tv&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
         });
       }
       const artwork=document.createElement('span');
@@ -219,32 +217,21 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
     if ($('video-dialog').open) return;
     nextPlayback = null;
     $('video-frame').removeAttribute('src');
-    $('next-playback').hidden = true;
   });
-  window.addEventListener('message', event => {
+  window.addEventListener('message', async event => {
     if (event.origin !== location.origin || event.source !== $('video-frame').contentWindow) return;
-    if (event.data?.type !== 'episode-ending' || typeof event.data.visible !== 'boolean') return;
-    $('next-playback').hidden = !($('video-dialog').open && nextPlayback && event.data.visible);
-  });
-  $('next-playback').addEventListener('click', async () => {
-    if (!nextPlayback || watchBusy) return;
+    if (event.data?.type !== 'next-episode-request' || !nextPlayback || !$('video-dialog').open) return;
     const current = nextPlayback;
-    const button = $('next-playback');
-    const status = $('next-playback-status');
-    button.disabled = true;
-    status.textContent = 'جارٍ حفظ المشاهدة…';
-    try {
-      const saved = watchHistory.has(current.key) || await syncWatchHistory(current.key, true);
-      if (nextPlayback !== current) return;
-      if (!saved) {
-        status.textContent = 'تعذّر حفظ المشاهدة. حاول مجددًا.';
-        return;
-      }
-      $('video-dialog').close();
-      location.hash = current.href;
-    } finally {
-      button.disabled = false;
+    const saved = !watchBusy && (watchHistory.has(current.key) || await syncWatchHistory(current.key, true));
+    if (nextPlayback !== current || !$('video-dialog').open) return;
+    if (!saved) {
+      event.source.postMessage({type: 'next-episode-error'}, location.origin);
+      return;
     }
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    if (nextPlayback !== current || !$('video-dialog').open) return;
+    $('video-dialog').close();
+    location.hash = current.href;
   });
   $('search').addEventListener('input',render);
   $('skip-content').addEventListener('click',event=>{

@@ -111,6 +111,12 @@ try {
    await page.locator('.stream-poster').first().waitFor();
  });
  await check('Unchanged catalog revision avoids downloading the full catalog',async()=>{const reads=catalogReads,checks=revisionReads;await page.reload();await page.locator('.stream-poster').first().waitFor();await until(()=>revisionReads>checks);assert.equal(catalogReads,reads);});
+ await check('Changed revision refreshes the cached catalog and older API still works',async()=>{
+   const reads=catalogReads;revision++;document.anime[1].title='Crimson Horizon Updated';
+   await page.reload();await page.getByText('Crimson Horizon Updated',{exact:true}).first().waitFor();assert.ok(catalogReads>reads);
+   const before=catalogReads;revisionSupported=false;document.anime[1].title='Crimson Horizon';revision++;
+   await page.reload();await page.getByText('Crimson Horizon',{exact:true}).first().waitFor();assert.ok(catalogReads>before);revisionSupported=true;
+ });
  await check('Compact resume and grouped recent releases',async()=>{assert.equal(await page.locator('.resume.single').count(),1);assert.ok(await page.locator('.recent-count').count()>0);assert.ok(await page.locator('.recent-series').count()>0);});
  await shot(page,'01-home-desktop');await page.waitForTimeout(1600);
  await check('Search and watching filter',async()=>{const q=page.locator('input[type=search]').first();await q.fill('Crimson');assert.equal(await page.locator('.stream-poster').count(),1);await q.fill('');await page.getByRole('button',{name:'أشاهد الآن'}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();});

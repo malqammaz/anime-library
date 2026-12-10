@@ -5,16 +5,18 @@ import { join, resolve } from 'node:path'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
+let outputPath;
+
 export default defineConfig({
   base: '/anime-library/',
   plugins: [vue(), {
     name: 'version-service-worker',
     apply: 'build',
-    configResolved(config) { this.outputPath = resolve(config.root, config.build.outDir) },
+    configResolved(config) { outputPath = resolve(config.root, config.build.outDir) },
     writeBundle(_options, bundle) {
       const hash = createHash('sha256')
       for (const name of Object.keys(bundle).sort()) hash.update(name)
-      const path = join(this.outputPath, 'sw.js')
+      const path = join(outputPath, 'sw.js')
       const source = readFileSync(path, 'utf8')
       hash.update(source)
       writeFileSync(path, source.replace('anime-library-shell-v3', 'anime-library-shell-' + hash.digest('hex').slice(0, 16)))

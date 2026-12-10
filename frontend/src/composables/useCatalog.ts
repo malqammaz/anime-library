@@ -19,7 +19,7 @@ export function useCatalog() {
     loading.value = !cached;
     active = (async () => {
       try {
-        if (revisionAvailable && cached?.revision != null) {
+        if (!force && revisionAvailable && cached?.revision != null) {
           try {
             const revision = await database.revision();
             if (validRevision(revision) && revision === cached.revision) {
@@ -32,8 +32,9 @@ export function useCatalog() {
             else throw error;
           }
         }
-        const next = decodeCatalog(await database.load());
-        if (next.revision !== cached?.revision) {
+        const response = await database.load();
+        if (force || !cached || !response || typeof response !== 'object' || !('revision' in response) || response.revision !== cached.revision) {
+          const next = decodeCatalog(response);
           cached = next;
           library.value = next.document;
           try { writeCatalogCache(localStorage, next); } catch { /* Storage is optional. */ }

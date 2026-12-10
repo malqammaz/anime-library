@@ -71,3 +71,5 @@ V3: إعدادات وموثوقية المكتبة
 - لدعم صور الحلقة أضف thumbnail في details؛ ولمعاينة الخط الزمني أضف timelineThumbnails (start,end,url)؛ وللتخطي أضف segments (kind:intro/outro,start,end). لا تُخمن الواجهة أوقات المقاطع أو الصور. يمكن تحديد مقاطع التخطي في المشغّل.
 - التطبيق قابل للتثبيت في المتصفحات الداعمة. يُخزن الغلاف والأصول الثابتة محلياً، وليس ملفات الفيديو.
 - فحوص الكود: npm run typecheck --prefix frontend، npm run lint --prefix frontend. التنسيق: npm run format --prefix frontend. TypeScript تدريجي، لا تزال مكونات Vue الحالية JavaScript.
+
+V4 performance: run supabase/catalog-revision.sql in the Supabase SQL Editor to enable a small revision-only request for unchanged catalog data. This optional migration changes no records; older database deployments fall back to the original full catalog endpoint. The frontend uses cached catalog data while refreshing, throttles repeated requests and versions service-worker caches per build.

@@ -1,3 +1,4 @@
+import { decodeProgressRecords } from '../utils/playbackRecords.ts';
 import type { Anime, Episode, CatalogRow, EpisodeEntry, DisplayProgress, ProgressRecords } from '../types/library.ts';
 import { episodeKey, isEpisodeWatched } from '../../../watch-history.js';
 import { progressKey } from './episodeProgress.ts';
@@ -11,7 +12,7 @@ export function keyFor(show: Anime, item: Episode) {
 export function readCachedProgress(): ProgressRecords {
   try {
     const value = JSON.parse(localStorage.getItem(progressCacheKey) || '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    return decodeProgressRecords(value);
   } catch {
     return {};
   }

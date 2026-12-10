@@ -68,6 +68,7 @@ watch(
     const focused = document.activeElement?.closest('main a[data-tv]');
     if (focused) focusedLinks.set(previousPath, focused.getAttribute('href'));
     void refreshProgress();
+    if (currentRoute.name !== 'episode') void loadCatalog();
     nextTick(() => {
       const previousLink = focusedLinks.get(path);
       const restored = [...document.querySelectorAll('main a[data-tv]')].find(
@@ -97,8 +98,8 @@ const refreshAll = (force = false) => {
   void refreshProgress(force);
   refreshPreferences();
 };
-const onFocus = () => { refreshAll(); void loadCatalog(); };
-const reconnect = () => { refreshAll(true); void loadCatalog(true); };
+const onFocus = () => { refreshAll(); if (currentRoute.name !== 'episode') void loadCatalog(); };
+const reconnect = () => { refreshAll(true); if (currentRoute.name !== 'episode' || catalogError.value) void loadCatalog(true); };
 onMounted(async () => {
   window.addEventListener('message', handlePlayerMessage);
   window.addEventListener('focus', onFocus);

@@ -1,3 +1,4 @@
+import { decodeProgressRecords } from '../utils/playbackRecords.ts';
 import type { PlaybackRecord, ProgressRecords } from '../types/library.ts';
 const pendingKey = 'anime-library-progress-outbox-v3';
 let memory: ProgressRecords = {};
@@ -6,7 +7,7 @@ function read(): ProgressRecords {
   if (storageFailed) return { ...memory };
   try {
     const value = JSON.parse(localStorage.getItem(pendingKey) || '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    return decodeProgressRecords(value);
   } catch {
     return { ...memory };
   }

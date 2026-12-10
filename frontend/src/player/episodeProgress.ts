@@ -1,4 +1,5 @@
-import type { Anime, Episode, PlaybackRecord, ProgressRecords } from '../types/library.ts';
+import { decodeProgressRecords } from '../utils/playbackRecords.ts';
+import type { Anime, Episode, PlaybackRecord } from '../types/library.ts';
 import { rpcStatus } from '../utils/catalogCache.ts';
 type KeyShow = Pick<Anime, 'catalogId' | 'title'>;
 type KeyEpisode = Pick<Episode, 'number'>;
@@ -79,9 +80,7 @@ export async function flushPendingProgress() {
 }
 export async function loadProgressSummary() {
   const value = await request('public_episode_progress_summary', {});
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('Invalid playback summary');
-  const merged = mergeProgress(value as ProgressRecords, pendingProgress());
+  const merged = mergeProgress(decodeProgressRecords(value), pendingProgress());
   void flushPendingProgress();
   return merged;
 }

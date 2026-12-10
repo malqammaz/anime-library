@@ -167,8 +167,9 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
           event.preventDefault();
 
           setNextPlayback(a, ai, ei);
+          $('video-dialog').classList.remove('controls-idle');
           $('video-dialog').showModal();
-          $('video-frame').src = `video-player.html?v=larger-player-icons&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
+          $('video-frame').src = `video-player.html?v=centered-player&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
         });
       }
       const artwork=document.createElement('span');
@@ -222,6 +223,9 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       $('items').append(empty);
     }
   }
+  $('close-player').addEventListener('focus', () => {
+    $('video-frame').contentWindow?.postMessage({type: 'show-player-controls'}, location.origin);
+  });
   $('close-player').addEventListener('click', () => $('video-dialog').close());
   $('video-dialog').addEventListener('close', () => {
     if ($('video-dialog').open) return;
@@ -230,6 +234,10 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   });
   window.addEventListener('message', async event => {
     if (event.origin !== location.origin || event.source !== $('video-frame').contentWindow) return;
+    if (event.data?.type === 'player-controls-active' || event.data?.type === 'player-controls-idle') {
+      $('video-dialog').classList.toggle('controls-idle', event.data.type === 'player-controls-idle');
+      return;
+    }
     if (event.data?.type !== 'next-episode-request' || !nextPlayback || !$('video-dialog').open) return;
     const current = nextPlayback;
     const saved = !watchBusy && (watchHistory.has(current.key) || await syncWatchHistory(current.key, true));

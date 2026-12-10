@@ -51,7 +51,7 @@ async function persist(key: string, record: PlaybackRecord): Promise<void> {
     await write(key, record);
     acknowledgeProgress(key, record);
   };
-  if (globalThis.navigator?.locks?.request)
+  if (typeof globalThis.navigator?.locks?.request === 'function')
     return navigator.locks.request('anime-library-progress:' + key, run);
   const job = (locks.get(key) || Promise.resolve()).catch(() => {}).then(run);
   locks.set(key, job);

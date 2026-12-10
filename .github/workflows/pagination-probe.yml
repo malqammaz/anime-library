@@ -34,11 +34,15 @@ jobs:
             console.log('GRID',el.tagName,el.id,el.className,'anchors',el.querySelectorAll('a[href]').length);
             console.log('GRID_ATTRIBUTES',Array.from(el.attributes).map(a=>a.name+'='+a.value.slice(0,300)).join(' '));
           }
-          for(const s of doc.querySelectorAll('script')) {
-            if(s.src) console.log('SCRIPT_SRC',s.getAttribute('src'));
-            const t=s.textContent;
-            for(const needle of ['epsGrid','51 - 64','episodeRange','episodesGrid','ajaxurl','load_episodes','episodePagination']) {
-              const i=t.indexOf(needle);if(i>=0)console.log('SCRIPT_HINT',needle,t.slice(Math.max(0,i-150),i+450));
-            }
+          for (const el of doc.querySelectorAll('.show-info__episodes-chunk-btn')) {
+            let parent=el.parentElement;
+            for(let i=0;parent&&i<4;i++,parent=parent.parentElement)console.log('PARENT',parent.tagName,Array.from(parent.attributes).map(a=>a.name+'='+a.value.slice(0,160)).join(' '));
+          }
+          const script=doc.querySelector('script[src*="/anime-pro/assets/js/core.js"]');
+          if(!script)throw new Error('Missing pagination script');
+          const js=await (await fetchPage(new URL(script.getAttribute('src'),url).href,{signal:AbortSignal.timeout(20000)})).text();
+          for(const needle of ['show-info__episodes-chunk-btn','epsGrid','load_episodes','data-paged','episodes_chunk']) {
+            let start=0,i,count=0;
+            while((i=js.indexOf(needle,start))>=0 && count++<5) {console.log('PAGINATION_HINT',needle,js.slice(Math.max(0,i-500),i+1600));start=i+needle.length;}
           }
           JS

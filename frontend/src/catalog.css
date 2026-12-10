@@ -4,7 +4,7 @@ html { color-scheme: dark; }
 .stream-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; min-height: 4.75rem; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
 .stream-header nav, .stream-crumbs { display: flex; flex-wrap: wrap; gap: 1rem; }
 .stream-header a, .stream-crumbs a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-.stream-brand { color: var(--accent); font-size: 1.5rem; font-weight: 850; }
+.stream-brand { gap: .45rem; color: var(--accent); font-size: 1.5rem; font-weight: 850; }
 .stream-section { margin-block: 1.75rem; }
 .stream-section h2 { font-size: clamp(1.15rem, 2.3vw, 1.6rem); margin: 0 0 .8rem; }
 .stream-shell :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }

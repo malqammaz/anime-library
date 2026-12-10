@@ -1,4 +1,5 @@
 <script setup>
+import SiteIntro from './components/SiteIntro.vue';
 
 
 
@@ -15,6 +16,7 @@ const {watchError, watched, busy, watchReady, syncHistory} = useWatchHistory();
 const currentRoute = useRoute();
 const focusedLinks = new Map();
 
+const siteIcon = import.meta.env.BASE_URL + 'site-icon.svg';
 const heading = ref(null);
 const route = computed(() => parseLibraryRoute("#" + currentRoute.path.slice(1), library.value));
 const anime = computed(() => library.value.anime[route.value.ai]);
@@ -54,10 +56,11 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <SiteIntro v-if="home" />
   <a class="skip-link" href="#main" @click.prevent="$refs.heading.focus()">انتقل إلى المحتوى</a>
   <div class="stream-shell" @keydown="moveFocus">
     <header class="stream-header">
-      <RouterLink to="/" class="stream-brand" data-tv>مكتبتي</RouterLink>
+      <RouterLink to="/" class="stream-brand" data-tv><img :src="siteIcon" alt="" width="30" height="30">مكتبتي</RouterLink>
       <nav aria-label="التنقل الرئيسي">
         <RouterLink to="/" data-tv>المكتبة</RouterLink>
       </nav>

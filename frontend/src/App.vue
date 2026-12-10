@@ -4,18 +4,15 @@
 
 import {moveFocus} from './composables/useDirectionalFocus.js';
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue';
-import {RouterLink, RouterView, useRoute, useRouter} from 'vue-router';
+import {RouterLink, RouterView, useRoute} from 'vue-router';
 import {useCatalog} from './composables/useCatalog.js';
 import {useWatchHistory} from './composables/useWatchHistory.js';
 import {useEpisodePlayer} from './composables/useEpisodePlayer.js';
 import {animeHref, parseLibraryRoute} from './routing.js';
-import PlayerDialog from './components/PlayerDialog.vue';
 
 const {library, loading, catalogError, load: loadCatalog} = useCatalog();
 const {watchError, watched, busy, watchReady, syncHistory} = useWatchHistory();
-const router = useRouter();
 const currentRoute = useRoute();
-let inPlayerNavigation;
 const focusedLinks = new Map();
 
 const heading = ref(null);
@@ -25,25 +22,16 @@ const episode = computed(() => anime.value?.episodes[route.value.ei]);
 const home = computed(() => currentRoute.name === 'home');
 
 const title = computed(() => currentRoute.name === 'latest' ? 'أحدث الحلقات' : episode.value?.title || (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) || 'مكتبة الأنمي');
-const playerDialog = ref(null);
-const {dialog, idle, playerUrl, openPlayer, closePlayer, showControls, playerMessage} =
-  useEpisodePlayer({anime, route, navigate, playerDialog, busy, watched, syncHistory});
-
-async function navigate(path, keepPlayer) {
-  if (keepPlayer) inPlayerNavigation = path;
-  try { await router.push(path); }
-  finally { inPlayerNavigation = undefined; }
-}
+const {frame, playerUrl, playerMessage} =
+  useEpisodePlayer({anime, episode, route, busy, watched, syncHistory});
 
 watch(() => currentRoute.path, (path, previousPath) => {
   const focused = document.activeElement?.closest('main a[data-tv]');
   if (focused) focusedLinks.set(previousPath, focused.getAttribute('href'));
-  if (path === inPlayerNavigation) return;
-  dialog.value?.close();
   nextTick(() => {
     const previousLink = focusedLinks.get(path);
     const restored = [...document.querySelectorAll('main a[data-tv]')].find(link => link.getAttribute('href') === previousLink);
-    (restored || heading.value)?.focus();
+    if (!playerUrl.value) (restored || heading.value)?.focus();
   });
 }, {flush: 'sync'});
 
@@ -85,9 +73,11 @@ onUnmounted(() => {
       <p v-if="watchError" role="status">{{ watchError }}</p>
       <p v-if="currentRoute.name !== 'latest' && loading && (!library.anime.length || (!home && !anime))" role="status">جارٍ تحميل المكتبة…</p>
       <p v-else-if="missingRoute" role="status">تعذّر العثور على الصفحة.</p>
+      <iframe v-else-if="playerUrl" ref="frame" class="inline-player" :src="playerUrl"
+        title="مشغّل فيديو الحلقة" allow="autoplay; fullscreen" allowfullscreen></iframe>
       <RouterView v-else v-slot="{ Component }">
         <component v-if="currentRoute.name === 'home'" :is="Component" :anime="library.anime" :watched="watched" />
-        <component v-else-if="currentRoute.name === 'episode'" :is="Component" :key="currentRoute.path" :episode="episode" @play="openPlayer" />
+        <component v-else-if="currentRoute.name === 'episode'" :is="Component" :key="currentRoute.path" :episode="episode" />
         <component v-else-if="currentRoute.name === 'series'" :is="Component" :key="currentRoute.path"
           :anime="anime" :anime-index="route.ai" :watched="watched" :busy="busy"
           :watch-ready="watchReady" @set-watched="syncHistory" />
@@ -95,6 +85,18 @@ onUnmounted(() => {
       </RouterView>
     </main>
   </div>
-  <PlayerDialog ref="playerDialog" :idle="idle" :player-url="playerUrl"
-    @close="closePlayer" @show-controls="showControls" />
 </template>
+
+<style scoped>
+.inline-player {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 78dvh;
+  margin-block: .85rem 1.75rem;
+  border: 0;
+  border-radius: .85rem;
+  background: #090a10;
+}
+@media (max-width: 36rem) { .inline-player { aspect-ratio: auto; height: max(230px, 56.25vw); } }
+</style>

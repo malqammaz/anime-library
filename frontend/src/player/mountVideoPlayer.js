@@ -28,12 +28,8 @@ export function mountVideoPlayer() {
     stopCountdown();
   }
 
-  function cancelRunningCountdown() {
-    if (advanceTimer !== undefined) cancelAutoAdvance();
-  }
-
   function updateCountdown() {
-    if (nextButton.hidden || nextButton.disabled || autoAdvanceCancelled || (video.paused && !video.ended) || video.seeking) {
+    if (nextButton.hidden || nextButton.disabled || autoAdvanceCancelled || video.paused || video.seeking) {
       stopCountdown();
       return;
     }
@@ -44,10 +40,8 @@ export function mountVideoPlayer() {
     advanceTimer = setInterval(() => {
       const seconds = Math.ceil((deadline - performance.now()) / 1000);
       if (seconds > 0) countdown.textContent = String(seconds);
-      else {
-        stopCountdown();
-        if ((!video.paused || video.ended) && !video.seeking && !nextButton.hidden && !nextButton.disabled && !autoAdvanceCancelled) nextButton.click();
-      }
+      else if (!video.paused && !video.seeking && !nextButton.hidden) nextButton.click();
+      else stopCountdown();
     }, 200);
   }
 
@@ -71,11 +65,8 @@ export function mountVideoPlayer() {
     $('play').title = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
     $('play').setAttribute('aria-label', $('play').title);
     const remaining = duration - video.currentTime;
-    const hideNext = loadingVideo || !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
-    if (hideNext) {
-      autoAdvanceCancelled = false;
-      if (document.activeElement === nextButton) $('play').focus();
-    }
+    const hideNext = !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
+    if (hideNext && document.activeElement === $('next')) $('play').focus();
     nextButton.hidden = hideNext;
     updateCountdown();
   }
@@ -99,8 +90,8 @@ export function mountVideoPlayer() {
     }
   }
   const stage = $('stage');
-  stage.addEventListener('pointermove', cancelRunningCountdown);
-  stage.addEventListener('pointerdown', cancelRunningCountdown);
+  stage.addEventListener('pointermove', cancelAutoAdvance);
+  stage.addEventListener('pointerdown', cancelAutoAdvance);
   for (const interaction of ['pointermove', 'pointerdown', 'focusin', 'input']) {
     stage.addEventListener(interaction, showControls);
   }
@@ -153,7 +144,7 @@ export function mountVideoPlayer() {
   });
   document.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    cancelRunningCountdown();
+    cancelAutoAdvance();
     showControls();
     const current = document.activeElement;
     if (event.code === 'Space') {
@@ -194,7 +185,6 @@ export function mountVideoPlayer() {
   async function loadVideo(asset, key) {
     const token = ++loadToken;
     loadingVideo = true;
-    update();
     video.pause();
     if (!/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
       $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
@@ -208,7 +198,6 @@ export function mountVideoPlayer() {
       if (saved > 0 && saved < video.duration - 3) video.currentTime = saved;
       loadingVideo = false;
       lastSaveAt = performance.now();
-      update();
       video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لبدء الحلقة.'; });
     }, {once: true});
     video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;

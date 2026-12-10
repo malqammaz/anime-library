@@ -1,13 +1,19 @@
 <script setup>
-import {computed,ref} from 'vue';
+import {computed,ref,watch} from 'vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import UiIcon from '../components/UiIcon.vue';
+import {showKey} from '../utils/preferences.js';
 import {episodeHref} from '../routing.js';
 import {episodeKey} from '../../../watch-history.js';
 import {episodeEntries,resumeFor,isPartial,percent,formatTime} from '../player/progressSummary.js';
-const props=defineProps({anime:Object,animeIndex:Number,busy:Boolean,watchReady:Boolean,watched:Set,progressRecords:Object});
-const emit=defineEmits(['set-watched']);
-const query=ref(''),order=ref(''),layout=ref('list');
+const props=defineProps({anime:Object,animeIndex:Number,busy:Boolean,watchReady:Boolean,watched:Set,progressRecords:Object,preferences:Object});
+const emit=defineEmits(['set-watched','favorite','preferences','restore']);
+const query=ref(''),order=ref(''),layout=ref(props.preferences.layout),range=ref(0);
+const pageSize=50;
+watch([query,order],()=>{range.value=0;});
+watch(layout,value=>emit('preferences',{layout:value}));
+const favorite=computed(()=>props.preferences.favorites.includes(showKey(props.anime)));
+const hidden=computed(()=>props.preferences.dismissed.includes(showKey(props.anime)));
 const entries=computed(()=>episodeEntries(props.anime,props.animeIndex,props.watched,props.progressRecords));
 const watchedCount=computed(()=>entries.value.filter(e=>e.watched).length);
 const resume=computed(()=>resumeFor(entries.value));
@@ -18,6 +24,9 @@ const episodes=computed(()=>{
   if(order.value==='reverse') result.reverse();
   return result;
 });
+const pageCount=computed(()=>Math.ceil(episodes.value.length/pageSize));
+const visibleEpisodes=computed(()=>episodes.value.slice(range.value*pageSize,(range.value+1)*pageSize));
+watch(pageCount,n=>{range.value=Math.min(range.value,Math.max(0,n-1));});
 const sorts=[{value:'',label:'ترتيب الحلقات'},{value:'reverse',label:'من الأخير للأول'},{value:'name',label:'حسب الاسم'}];
 </script>
 <template>
@@ -30,15 +39,17 @@ const sorts=[{value:'',label:'ترتيب الحلقات'},{value:'reverse',label
       <progress v-if="anime.episodes.length" class="ui-progress" :class="{complete:watchedCount===anime.episodes.length}" :value="watchedCount" :max="anime.episodes.length" aria-label="تقدّم المسلسل"/>
       <RouterLink v-if="resume" :to="episodeHref(anime,animeIndex,resume.item,resume.position)" class="ui-button primary" data-tv><UiIcon name="play"/>{{watchedCount||isPartial(resume.progress)?'متابعة المشاهدة':'ابدأ المشاهدة'}} · {{resume.item.title}}</RouterLink>
       <RouterLink v-else-if="entries.length" :to="episodeHref(anime,animeIndex,entries[0].item,0)" class="ui-button" data-tv><UiIcon name="play"/>إعادة المشاهدة</RouterLink>
+      <div class="hero-actions"><button type="button" class="ui-button" :aria-pressed="favorite" @click="emit('favorite',showKey(anime))" data-tv><UiIcon name="heart"/>{{favorite?'إزالة من قائمتي':'إضافة إلى قائمتي'}}</button><button v-if="hidden" type="button" class="ui-button" @click="emit('restore',showKey(anime))" data-tv>إظهار في متابعة المشاهدة</button></div>
     </div>
   </section>
   <section class="stream-section">
     <div class="section-head"><h2>الحلقات</h2><div class="layout-tools"><button type="button" class="ui-button" :aria-pressed="layout==='list'" @click="layout='list'" aria-label="عرض قائمة" data-tv><UiIcon name="list"/></button><button type="button" class="ui-button" :aria-pressed="layout==='grid'" @click="layout='grid'" aria-label="عرض شبكة" data-tv><UiIcon name="grid"/></button></div></div>
     <SearchToolbar v-model:query="query" v-model:order="order" :options="sorts" placeholder="ابحث عن حلقة…"/>
+    <label v-if="pageCount>1" class="range-control">نطاق الحلقات <select v-model.number="range" data-tv><option v-for="n in pageCount" :key="n" :value="n-1">{{(n-1)*pageSize+1}}–{{Math.min(n*pageSize,episodes.length)}}</option></select></label>
     <div class="episode-list" :class="layout">
-      <div v-for="entry in episodes" :key="entry.position" class="stream-episode" :class="{partial:!entry.watched&&isPartial(entry.progress)}">
+      <div v-for="entry in visibleEpisodes" :key="entry.position" class="stream-episode" :class="{partial:!entry.watched&&isPartial(entry.progress)}">
         <RouterLink :to="episodeHref(anime,animeIndex,entry.item,entry.position)" class="stream-entry" data-tv>
-          <span class="episode-number">{{entry.item.number}}</span>
+          <img v-if="entry.item.thumbnail" class="episode-thumb" :src="entry.item.thumbnail" loading="lazy" alt="" referrerpolicy="no-referrer" @error="$event.target.hidden=true"><span class="episode-number">{{entry.item.number}}</span>
           <span class="episode-info"><strong dir="auto">{{entry.item.title}}</strong>
             <small v-if="entry.watched" class="watched-text"><UiIcon name="check"/>تمت المشاهدة</small>
             <template v-else-if="isPartial(entry.progress)"><small dir="auto">{{formatTime(entry.progress.seconds)}}<template v-if="entry.progress.duration"> / {{formatTime(entry.progress.duration)}}</template></small><progress v-if="percent(entry.progress)!==null" class="ui-progress" :value="percent(entry.progress)" max="100" aria-label="تقدّم الحلقة"/></template>
@@ -62,6 +73,7 @@ const sorts=[{value:'',label:'ترتيب الحلقات'},{value:'reverse',label
 .hero-label { color:var(--muted); font-size:.85rem; }
 .hero-content .ui-progress { max-width:25rem; }
 .hero-content .ui-button { justify-self:start; text-align:start; }
+.hero-actions{display:flex;flex-wrap:wrap;gap:.5rem}.range-control{display:flex;align-items:center;gap:.6rem;margin-block:.8rem}.range-control select{min-height:44px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:.5rem}.episode-thumb{width:clamp(70px,12vw,140px);aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none}
 .layout-tools { display:flex; gap:.4rem; }
 .episode-list { display:grid; gap:.65rem; }
 .episode-list.grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); }

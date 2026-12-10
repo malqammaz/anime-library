@@ -3,17 +3,19 @@ import {computed,ref} from 'vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import EpisodeShelf from '../components/EpisodeShelf.vue';
 import UiIcon from '../components/UiIcon.vue';
+import {showKey} from '../utils/preferences.js';
 import {animeHref} from '../routing.js';
 import {catalogRows,continueEntries,latestEntries} from '../player/progressSummary.js';
-const props=defineProps({anime:Array,watched:Set,progressRecords:Object});
+const props=defineProps({anime:Array,watched:Set,progressRecords:Object,preferences:Object});
+const emit=defineEmits(['favorite','dismiss']);
 const query=ref(''), order=ref(''), filter=ref('all');
-const filters=[{value:'all',label:'الكل'},{value:'watching',label:'أشاهد الآن'},{value:'completed',label:'مكتمل'},{value:'unwatched',label:'لم أبدأ'}];
+const filters=[{value:'all',label:'الكل'},{value:'watching',label:'أشاهد الآن'},{value:'completed',label:'مكتمل'},{value:'unwatched',label:'لم أبدأ'},{value:'favorites',label:'قائمتي'}];
 const rows=computed(()=>catalogRows(props.anime,props.watched,props.progressRecords));
-const continueWatching=computed(()=>continueEntries(rows.value));
+const continueWatching=computed(()=>continueEntries(rows.value.filter(row=>!props.preferences.dismissed.includes(showKey(row.show)))));
 const latest=computed(()=>latestEntries(rows.value));
 const posters=computed(()=>{
   const term=query.value.trim().toLowerCase();
-  const result=rows.value.filter(row=>(filter.value==='all'||row.state===filter.value)&&row.name.toLowerCase().includes(term));
+  const result=rows.value.filter(row=>(filter.value==='all'||(filter.value==='favorites'?props.preferences.favorites.includes(showKey(row.show)):row.state===filter.value))&&row.name.toLowerCase().includes(term));
   if(order.value==='name') result.sort((a,b)=>a.name.localeCompare(b.name,'ar',{numeric:true}));
   if(order.value==='recent') result.sort((a,b)=>Math.max(0,...b.entries.map(e=>e.item.addedOrder||0))-Math.max(0,...a.entries.map(e=>e.item.addedOrder||0)));
   return result;
@@ -23,14 +25,14 @@ const sorts=[{value:'',label:'الترتيب الافتراضي'},{value:'name',
 <template>
   <SearchToolbar v-model:query="query" v-model:order="order" :options="sorts" placeholder="ابحث عن أنمي…"/>
   <template v-if="!query.trim()&&filter==='all'">
-    <EpisodeShelf label="متابعة المشاهدة" :entries="continueWatching"/>
+    <EpisodeShelf label="متابعة المشاهدة" :entries="continueWatching" dismissible @dismiss="emit('dismiss',showKey($event))"/>
     <EpisodeShelf label="أحدث الحلقات" :entries="latest"/>
   </template>
   <section class="stream-section">
     <div class="section-head"><h2>جميع الأنميات</h2><span>{{posters.length}} أنمي</span></div>
     <div class="filters" aria-label="حالة المشاهدة"><button v-for="option in filters" :key="option.value" type="button" class="ui-button" :aria-pressed="filter===option.value" @click="filter=option.value" data-tv>{{option.label}}</button></div>
     <div class="stream-posters">
-      <RouterLink v-for="{show,index,count,state} in posters" :key="animeHref(show,index)" :to="animeHref(show,index)" class="stream-poster" data-tv>
+      <article v-for="{show,index,count,state} in posters" :key="animeHref(show,index)" class="poster-wrap"><RouterLink :to="animeHref(show,index)" class="stream-poster" data-tv>
         <div class="stream-art"><UiIcon name="image" class="fallback-art"/><img v-if="show.image" :src="show.image" alt="" loading="lazy" referrerpolicy="no-referrer" @error="$event.target.hidden=true">
           <span v-if="state==='completed'" class="completed-label"><UiIcon name="check"/> مكتمل</span>
           <span class="poster-play"><UiIcon name="play"/></span>
@@ -38,7 +40,7 @@ const sorts=[{value:'',label:'الترتيب الافتراضي'},{value:'name',
         <span class="poster-details"><strong dir="auto">{{show.title}}</strong><span class="poster-count">{{count}} من {{show.episodes.length}} حلقة</span>
           <progress v-if="show.episodes.length" class="ui-progress" :class="{complete:state==='completed'}" :value="count" :max="show.episodes.length" aria-label="تقدّم المشاهدة"/>
         </span>
-      </RouterLink>
+      </RouterLink><button type="button" class="favorite-button" :aria-label="preferences.favorites.includes(showKey(show))?'إزالة من قائمتي':'إضافة إلى قائمتي'" :aria-pressed="preferences.favorites.includes(showKey(show))" @click="emit('favorite',showKey(show))" data-tv><UiIcon name="heart"/></button></article>
     </div>
     <p v-if="!posters.length" class="empty-state" role="status">لا توجد نتائج مطابقة.</p>
   </section>
@@ -48,6 +50,7 @@ const sorts=[{value:'',label:'الترتيب الافتراضي'},{value:'name',
 .filters .ui-button { font-size:.9rem; }
 .filters [aria-pressed="true"] { background:var(--raised); border-color:var(--focus); }
 .stream-posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,11.5rem),1fr)); gap:clamp(.65rem,1.6vw,1.1rem); }
+.poster-wrap{position:relative;min-width:0;display:flex}.poster-wrap .stream-poster{width:100%}.favorite-button{position:absolute;inset-block-start:.5rem;inset-inline-end:.5rem;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff70;color:#fff;background:#0c0b0cd9}.favorite-button[aria-pressed=true]{color:var(--accent)}.favorite-button[aria-pressed=true] :deep(svg){fill:currentColor}
 .stream-poster { display:flex; flex-direction:column; min-width:0; background:var(--surface); text-decoration:none; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; transition:transform var(--transition),border-color var(--transition); }
 .stream-poster:hover,.stream-poster:focus-visible { transform:translateY(-3px); border-color:var(--accent); }
 .stream-art { position:relative; display:grid; place-items:center; aspect-ratio:2/3; overflow:hidden; background:linear-gradient(145deg,var(--raised),var(--background)); }

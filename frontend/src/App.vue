@@ -7,12 +7,14 @@ import {RouterLink,RouterView,useRoute} from 'vue-router';
 import {useCatalog} from './composables/useCatalog.js';
 import {useWatchHistory} from './composables/useWatchHistory.js';
 import {useEpisodePlayer} from './composables/useEpisodePlayer.js';
+import {usePreferences} from './composables/usePreferences.js';
 import {useProgressSummary} from './composables/useProgressSummary.js';
 import {animeHref,episodeHref,parseLibraryRoute} from './routing.js';
 
 const {library,loading,catalogError,load:loadCatalog}=useCatalog();
 const {watchError,watched,busy,watchReady,syncHistory}=useWatchHistory();
 const {records,refresh:refreshProgress,receive:receiveProgress}=useProgressSummary();
+const {preferences,save:savePreferences,toggleFavorite,dismiss,restore,refresh:refreshPreferences}=usePreferences();
 const currentRoute=useRoute();
 const focusedLinks=new Map();
 const siteIcon=import.meta.env.BASE_URL+'site-icon.svg';
@@ -21,7 +23,7 @@ const route=computed(()=>parseLibraryRoute('#'+currentRoute.path.slice(1),librar
 const anime=computed(()=>library.value.anime[route.value.ai]);
 const episode=computed(()=>anime.value?.episodes[route.value.ei]);
 const home=computed(()=>currentRoute.name==='home');
-const title=computed(()=>episode.value?.title||(route.value.missingEpisode?'الحلقة':anime.value?.title)||'مكتبة الأنمي');
+const title=computed(()=>currentRoute.name==='settings'?'الإعدادات':episode.value?.title||(route.value.missingEpisode?'الحلقة':anime.value?.title)||'مكتبة الأنمي');
 const previous=computed(()=>episode.value&&anime.value?.episodes[route.value.ei-1]);
 const next=computed(()=>episode.value&&anime.value?.episodes[route.value.ei+1]);
 const {frame,playerUrl,playerMessage}=useEpisodePlayer({anime,episode,route,busy,watched,syncHistory});
@@ -44,7 +46,7 @@ watch(()=>currentRoute.path,(path,previousPath)=>{
 },{flush:'sync'});
 const missingRoute=computed(()=>!loading.value&&(route.value.missingEpisode||
   (currentRoute.name==='series'&&!anime.value)||(currentRoute.name==='episode'&&!episode.value)));
-const refreshAll=()=>{void syncHistory();void refreshProgress();};
+const refreshAll=()=>{void syncHistory();void refreshProgress();refreshPreferences();};
 onMounted(async()=>{
   window.addEventListener('message',handlePlayerMessage);
   window.addEventListener('focus',refreshAll);
@@ -62,7 +64,7 @@ onUnmounted(()=>{
   <div class="stream-shell" @keydown="moveFocus">
     <header class="stream-header">
       <RouterLink to="/" class="stream-brand" data-tv><img :src="siteIcon" alt="" width="32" height="32">مكتبتي</RouterLink>
-      <nav aria-label="التنقل الرئيسي"><RouterLink to="/" class="header-home" data-tv><UiIcon name="home"/>المكتبة</RouterLink></nav>
+      <nav aria-label="التنقل الرئيسي"><RouterLink to="/" class="header-home" data-tv><UiIcon name="home"/>المكتبة</RouterLink><RouterLink to="/settings" class="header-home" data-tv><UiIcon name="settings"/>الإعدادات</RouterLink></nav>
     </header>
     <main id="main" tabindex="-1">
       <nav v-if="!home" class="stream-crumbs" aria-label="مسار التنقل">
@@ -71,10 +73,10 @@ onUnmounted(()=>{
           <li aria-current="page"><bdi>{{title}}</bdi></li>
         </ol>
       </nav>
-      <h1 v-if="!anime||episode||missingRoute" ref="heading" tabindex="-1" dir="auto">{{title}}</h1>
+      <h1 v-if="currentRoute.name!=='settings'&&(!anime||episode||missingRoute)" ref="heading" tabindex="-1" dir="auto">{{title}}</h1>
       <p v-if="catalogError" class="notice" role="status">{{catalogError}}</p>
       <p v-if="watchError" class="notice" role="status">{{watchError}}</p>
-      <div v-if="loading&&(!library.anime.length||(!home&&!anime))" aria-busy="true" aria-label="جارٍ تحميل المكتبة" role="status">
+      <div v-if="currentRoute.name!=='settings'&&loading&&(!library.anime.length||(!home&&!anime))" aria-busy="true" aria-label="جارٍ تحميل المكتبة" role="status">
         <p>جارٍ تحميل المكتبة…</p><div class="skeleton-grid" aria-hidden="true"><div v-for="i in 8" :key="i" class="skeleton-card"/></div>
       </div>
       <div v-else-if="missingRoute" class="empty-state" role="status"><p>تعذّر العثور على الصفحة.</p><RouterLink to="/" class="ui-button" data-tv>العودة إلى المكتبة</RouterLink></div>
@@ -86,9 +88,10 @@ onUnmounted(()=>{
           <RouterLink v-if="next" :to="episodeHref(anime,route.ai,next,route.ei+1)" class="ui-button" data-tv>الحلقة التالية<UiIcon name="next"/></RouterLink>
         </nav>
         <RouterView v-slot="{Component}">
-          <component v-if="home" :is="Component" :anime="library.anime" :watched="watched" :progress-records="records"/>
+          <component v-if="home" :is="Component" :anime="library.anime" :watched="watched" :progress-records="records" :preferences="preferences" @favorite="toggleFavorite" @dismiss="dismiss" />
+          <component v-else-if="currentRoute.name==='settings'" :is="Component" :preferences="preferences" :anime="library.anime" @preferences="savePreferences"/>
           <component v-else-if="episode" :is="Component" :key="currentRoute.path" :episode="episode" :has-player="Boolean(playerUrl)" @focus-player="focusPlayer"/>
-          <component v-else-if="anime" :is="Component" :key="currentRoute.path" :anime="anime" :anime-index="route.ai" :watched="watched" :busy="busy" :watch-ready="watchReady" :progress-records="records" @set-watched="syncHistory"/>
+          <component v-else-if="anime" :is="Component" :key="currentRoute.path" :anime="anime" :anime-index="route.ai" :watched="watched" :busy="busy" :watch-ready="watchReady" :progress-records="records" :preferences="preferences" @set-watched="syncHistory" @favorite="toggleFavorite" @preferences="savePreferences" @restore="restore"/>
         </RouterView>
       </template>
     </main>
@@ -98,5 +101,6 @@ onUnmounted(()=>{
 .inline-player{display:block;width:100%;aspect-ratio:16/9;max-height:78dvh;margin-block:.75rem 1rem;border:0;border-radius:var(--radius);background:#090a10;}
 .episode-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;margin-block:1rem;}
 #main:focus{outline:none;}
+@media(max-width:420px){.stream-header nav{gap:.1rem}.header-home{padding-inline:.3rem;font-size:.8rem}.stream-brand{font-size:1.2rem}}
 @media(max-width:36rem){.inline-player{aspect-ratio:auto;height:max(230px,56.25vw);}.episode-nav .ui-button{flex:1 1 auto;font-size:.8rem;padding-inline:.5rem;}}
 </style>

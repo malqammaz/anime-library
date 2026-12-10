@@ -1,6 +1,7 @@
 <script setup>
 defineProps({name:String});
 const paths = {
+  heart:'M20.8 8.6c0 4.2-8.8 10.4-8.8 10.4S3.2 12.8 3.2 8.6A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.8 1.8Z', close:'m6 6 12 12M18 6 6 18', settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2',
   play:'M9 5v14l11-7z', search:'m21 21-4.5-4.5M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z',
   check:'m5 12 4 4L19 6', home:'m3 10 9-7 9 7v10H3zM9 20v-7h6v7',
   grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

@@ -6,7 +6,7 @@ import UiIcon from '../components/UiIcon.vue';
 import { newestOrder } from '../utils/episodeRange.ts';
 import { showKey } from '../utils/preferences.js';
 import { animeHref } from '../routing.js';
-import { catalogRows, continueEntries, latestEntries } from '../player/progressSummary.js';
+import { catalogRows, continueEntries, latestGroups } from '../player/progressSummary.js';
 const props = defineProps({
   anime: Array,
   watched: Set,
@@ -30,7 +30,7 @@ const continueWatching = computed(() =>
     rows.value.filter((row) => !props.preferences.dismissed.includes(showKey(row.show))),
   ),
 );
-const latest = computed(() => latestEntries(rows.value));
+const latest = computed(() => latestGroups(rows.value));
 const posters = computed(() => {
   const term = query.value.trim().toLowerCase();
   const result = rows.value.filter(
@@ -71,10 +71,10 @@ const sorts = [
   </template>
   <section class="stream-section">
     <div class="section-head">
-      <h2>جميع الأنميات</h2>
+      <h2>{{ filter === 'favorites' ? 'قائمتي' : 'جميع الأنميات' }}</h2>
       <span>{{ posters.length }} أنمي</span>
     </div>
-    <div class="filters" aria-label="حالة المشاهدة">
+    <div class="filters" role="group" aria-label="حالة المشاهدة">
       <button
         v-for="option in filters"
         :key="option.value"
@@ -140,11 +140,17 @@ const sorts = [
 <style scoped>
 .filters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-bottom: 1.15rem;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 5px 5px 8px;
+  margin: -5px -5px 0.65rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 .filters .ui-button {
+  flex: none;
+  white-space: nowrap;
   font-size: 0.9rem;
 }
 .filters [aria-pressed='true'] {
@@ -170,8 +176,8 @@ const sorts = [
   inset-inline-end: 0.5rem;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   border: 1px solid #ffffff70;
   color: #fff;
@@ -242,6 +248,7 @@ const sorts = [
   transform: scale(1);
 }
 .completed-label {
+  max-width: calc(100% - 4.1rem);
   position: absolute;
   top: 0.6rem;
   inset-inline-start: 0.6rem;
@@ -280,7 +287,10 @@ const sorts = [
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .poster-details {
-    padding: 0.65rem;
+    padding: 0.6rem;
+    gap: 0.35rem;
   }
+  .filters .ui-button { padding-inline: 0.75rem; font-size: 0.85rem; }
+  .completed-label { font-size: 0.68rem; padding: 0.25rem; }
 }
 </style>

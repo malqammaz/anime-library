@@ -1,5 +1,5 @@
 <script setup>
-import { episodeHref } from '../routing.js';
+import { animeHref, episodeHref } from '../routing.js';
 import { formatTime, percent, isPartial } from '../player/progressSummary.js';
 import UiIcon from './UiIcon.vue';
 defineProps({ label: String, entries: Array, dismissible: Boolean });
@@ -10,9 +10,9 @@ const emit = defineEmits(['dismiss']);
     <div class="section-head">
       <h2>{{ label }}</h2>
     </div>
-    <div class="stream-row">
+    <div class="stream-row" :class="{ resume: dismissible, single: entries.length === 1 }">
       <article
-        v-for="{ show, index, item, position, progress } in entries"
+        v-for="{ show, index, item, position, progress, recentCount } in entries"
         :key="episodeHref(show, index, item, position)"
         class="tile-wrap"
       >
@@ -30,6 +30,7 @@ const emit = defineEmits(['dismiss']);
           <span class="stream-caption"
             ><strong dir="auto">{{ show.title }}</strong
             ><span dir="auto">{{ item.title }}</span>
+            <small v-if="recentCount > 1" class="recent-count">{{ recentCount }} حلقات حديثة</small>
             <template v-if="isPartial(progress)">
               <small>{{
                 progress.duration
@@ -55,6 +56,7 @@ const emit = defineEmits(['dismiss']);
         >
           <UiIcon name="close" />
         </button>
+        <RouterLink v-if="recentCount > 1" :to="animeHref(show, index)" class="recent-series" data-tv>كل الحلقات <UiIcon name="list" /></RouterLink>
       </article>
     </div>
   </section>
@@ -75,15 +77,23 @@ const emit = defineEmits(['dismiss']);
   position: relative;
   scroll-snap-align: start;
 }
-.tile-wrap .stream-tile {
+.tile-wrap .recent-series { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0.4rem 0.7rem; font-size: 0.8rem; color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+.tile-wrap:has(.recent-series) .stream-tile { height: auto; border-radius: var(--radius) var(--radius) 0 0; }
+.recent-count { color: var(--focus) !important; }
+.stream-row.resume.single { grid-auto-columns: min(100%, 32rem); }
+.resume.single .stream-tile { flex-direction: row; align-items: stretch; }
+.resume.single .tile-art { flex: 0 0 32%; aspect-ratio: auto; min-height: 112px; }
+.resume.single .stream-caption { flex: 1; align-content: center; min-width: 0; padding-inline-end: 0.7rem; }
+.resume.single .dismiss-button { inset-inline-start: 0.35rem; top: 0.35rem; }
+.stream-tile {
   height: 100%;
 }
 .dismiss-button {
   position: absolute;
   top: 0.5rem;
   inset-inline-start: 0.5rem;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #ffffff70;
   border-radius: 50%;
   background: #0c0b0cd9;
@@ -172,7 +182,14 @@ const emit = defineEmits(['dismiss']);
     gap: 0.65rem;
   }
   .stream-caption {
-    padding: 0.6rem;
+    padding: 0.55rem;
+    gap: 0.22rem;
   }
+  .stream-row:not(.resume) { grid-auto-columns: minmax(10rem, 43%); }
+  .tile-art { aspect-ratio: 2/1; }
+  .resume.single .tile-art { flex-basis: 30%; }
+  .resume.single .stream-caption { padding: 0.6rem; }
+  .recent-series { min-height: 44px; }
+  .dismiss-button { top: 0.25rem; inset-inline-start: 0.25rem; }
 }
 </style>

@@ -29,9 +29,6 @@
     <input id="seek" type="range" min="0" max="0" value="0" step="1" dir="ltr" aria-label="موضع التشغيل">
     <div class="actions">
       <button id="play" type="button">تشغيل</button>
-      <button id="back" type="button">−١٠ ث</button>
-      <button id="forward" type="button">+١٠ ث</button>
-      <button id="mute" type="button">كتم</button>
       <button id="full" type="button">ملء الشاشة</button>
       <button id="next" type="button" hidden>الحلقة التالية</button>
       <span id="time" dir="ltr">0:00 / 0:00</span>
@@ -44,7 +41,7 @@
   const controls = document.querySelector('.controls');
   const params = new URLSearchParams(location.search);
   const asset = params.get('asset') ?? '';
-  const canAdvance = params.get('next') === '1' && window.parent !== window;
+  let canAdvance = params.get('next') === '1' && window.parent !== window;
   const send = type => window.parent.postMessage({type}, location.origin);
   const timeFormat = seconds => new Date(Math.floor(seconds) * 1000).toISOString().slice(seconds >= 3600 ? 11 : 14, 19);
   function update() {
@@ -55,7 +52,6 @@
     $('time').textContent = timeFormat(video.currentTime) + ' / ' + timeFormat(duration);
     $('seek').setAttribute('aria-valuetext', timeFormat(video.currentTime));
     $('play').textContent = video.paused ? 'تشغيل' : 'إيقاف مؤقت';
-    $('mute').textContent = video.muted ? 'إلغاء الكتم' : 'كتم';
     const remaining = duration - video.currentTime;
     const hideNext = !canAdvance || Boolean(video.error) || duration <= 0 || remaining > 90;
     if (hideNext && document.activeElement === $('next')) $('play').focus();
@@ -65,13 +61,10 @@
     if (Number.isFinite(video.duration)) video.currentTime = Math.min(video.duration, Math.max(0, time));
   }
   $('seek').oninput = event => seek(Number(event.target.value));
-  $('back').onclick = () => seek(video.currentTime - 10);
-  $('forward').onclick = () => seek(video.currentTime + 10);
   $('play').onclick = () => {
     if (!video.paused) video.pause();
     else video.play().catch(() => { $('status').textContent = 'تعذّر بدء التشغيل.'; });
   };
-  $('mute').onclick = () => { video.muted = !video.muted; };
   $('full').hidden = !document.fullscreenEnabled;
   $('full').onclick = async () => {
     try {
@@ -88,7 +81,17 @@
     send('next-episode-request');
   };
   window.addEventListener('message', event => {
-    if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'next-episode-error') return;
+    if (event.origin !== location.origin || event.source !== window.parent) return;
+    if (event.data?.type === 'play-next-episode') {
+      canAdvance = event.data.next === true;
+      $('next').disabled = false;
+      $('next').hidden = true;
+      $('status').textContent = '';
+      $('play').focus();
+      loadVideo(event.data.asset);
+      return;
+    }
+    if (event.data?.type !== 'next-episode-error') return;
     $('next').disabled = false;
     $('next').focus();
     $('status').textContent = 'تعذّر حفظ المشاهدة. حاول مجددًا.';
@@ -114,11 +117,15 @@
   video.controls = false;
   update();
   $('play').focus();
-  if (/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
-    video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
-  } else {
-    $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
+  function loadVideo(asset) {
+    if (/^episode-[a-f0-9]{64}\.(?:mp4|mkv|webm|mov|m4v|avi)$/.test(asset)) {
+      video.src = 'https://github.com/malqammaz/anime-library/releases/download/episode-videos/' + asset;
+      video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لبدء الحلقة.'; });
+    } else {
+      $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
+    }
   }
+  loadVideo(asset);
 </script>
 </body>
 </html>

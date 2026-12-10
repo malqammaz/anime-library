@@ -48,6 +48,16 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   }
 
   let nextPlayback;
+  let playbackHash;
+  function setNextPlayback(anime, animeIndex, episodeIndex) {
+    const next = anime.episodes[episodeIndex + 1];
+    nextPlayback = next ? {
+      anime, animeIndex, episodeIndex: episodeIndex + 1,
+      key: episodeKey(anime, anime.episodes[episodeIndex]),
+      href: `#anime/${animeIndex}/episode/${episodeIndex + 1}`,
+      asset: next.links.map(link => videoAsset.exec(link.url)?.[1]).find(Boolean),
+    } : null;
+  }
   const route = () => parseLibraryRoute(location.hash, library);
 
   function crumb(text,href) { const el=document.createElement(href === undefined?'span':'a');el.textContent=text;if(href!==undefined)el.href=href;$('breadcrumbs').append(el); }
@@ -156,9 +166,9 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           $('player-heading').textContent = `${a.title} · ${e.title}`;
-          nextPlayback = a.episodes[ei + 1] ? {key: episodeKey(a, e), href: `#anime/${ai}/episode/${ei + 1}`} : null;
+          setNextPlayback(a, ai, ei);
           $('video-dialog').showModal();
-          $('video-frame').src = `video-player.html?v=tv&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
+          $('video-frame').src = `video-player.html?v=direct-next&next=${nextPlayback ? 1 : 0}&asset=${encodeURIComponent(item.asset)}`;
         });
       }
       const artwork=document.createElement('span');
@@ -228,6 +238,14 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
       event.source.postMessage({type: 'next-episode-error'}, location.origin);
       return;
     }
+    if (current.asset) {
+      setNextPlayback(current.anime, current.animeIndex, current.episodeIndex);
+      $('player-heading').textContent = `${current.anime.title} · ${current.anime.episodes[current.episodeIndex].title}`;
+      playbackHash = current.href;
+      location.hash = playbackHash;
+      event.source.postMessage({type: 'play-next-episode', asset: current.asset, next: Boolean(nextPlayback)}, location.origin);
+      return;
+    }
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     if (nextPlayback !== current || !$('video-dialog').open) return;
     $('video-dialog').close();
@@ -241,10 +259,12 @@ import {createWatchHistory, episodeKey} from './watch-history.js';
   $('sort').addEventListener('change',render);
   $('view').addEventListener('click',()=>{listView=!listView;try{localStorage.setItem('anime-library-list-view',String(listView));}catch{}render();});
   window.addEventListener('hashchange',()=>{
-    if ($('video-dialog').open) $('video-dialog').close();
+    const continuedPlayback = playbackHash === location.hash;
+    playbackHash = undefined;
+    if ($('video-dialog').open && !continuedPlayback) $('video-dialog').close();
     $('search').value='';
     render();
-    $('title').focus();
+    if (!continuedPlayback) $('title').focus();
   });
   render();
   void syncWatchHistory();

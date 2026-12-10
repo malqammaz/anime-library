@@ -16,6 +16,7 @@ const {watchError, watched, busy, watchReady, syncHistory} = useWatchHistory();
 const router = useRouter();
 const currentRoute = useRoute();
 let inPlayerNavigation;
+const focusedLinks = new Map();
 
 const heading = ref(null);
 const route = computed(() => parseLibraryRoute("#" + currentRoute.path.slice(1), library.value));
@@ -34,10 +35,16 @@ async function navigate(path, keepPlayer) {
   finally { inPlayerNavigation = undefined; }
 }
 
-watch(() => currentRoute.path, path => {
+watch(() => currentRoute.path, (path, previousPath) => {
+  const focused = document.activeElement?.closest('main a[data-tv]');
+  if (focused) focusedLinks.set(previousPath, focused.getAttribute('href'));
   if (path === inPlayerNavigation) return;
   dialog.value?.close();
-  nextTick(() => heading.value?.focus());
+  nextTick(() => {
+    const previousLink = focusedLinks.get(path);
+    const restored = [...document.querySelectorAll('main a[data-tv]')].find(link => link.getAttribute('href') === previousLink);
+    (restored || heading.value)?.focus();
+  });
 }, {flush: 'sync'});
 
 const missingRoute = computed(() => !loading.value && (
@@ -73,7 +80,7 @@ onUnmounted(() => {
         <RouterLink to="/" data-tv>المكتبة</RouterLink>
         <RouterLink v-if="anime && episode" :to="animeHref(anime, route.ai)" data-tv dir="auto">{{ anime.title }}</RouterLink>
       </nav>
-      <h1 ref="heading" tabindex="-1" dir="auto">{{ title }}</h1>
+      <h1 v-if="!anime || episode || missingRoute" ref="heading" tabindex="-1" dir="auto">{{ title }}</h1>
       <p v-if="catalogError" role="status">{{ catalogError }}</p>
       <p v-if="watchError" role="status">{{ watchError }}</p>
       <p v-if="currentRoute.name !== 'latest' && loading && (!library.anime.length || (!home && !anime))" role="status">جارٍ تحميل المكتبة…</p>

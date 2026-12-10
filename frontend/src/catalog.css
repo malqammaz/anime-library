@@ -1,9 +1,11 @@
 :root {
-  --background: #101014;
-  --surface: #1b1b22;
-  --raised: #262631;
-  --line: #393843;
-  --accent: #d6b9ff;
+  --background: #11121a;
+  --surface: #1b1d2a;
+  --raised: #26293b;
+  --line: #434762;
+  --accent: #cbb8ff;
+  --text: #f7f5ff;
+  --muted: #c1c2d6;
 }
 html { color-scheme: dark; }
 .stream-shell { width: min(100% - 2rem, 88rem); margin-inline: auto; padding-block-end: 3rem; }
@@ -18,3 +20,7 @@ html { color-scheme: dark; }
 .stream-entry, .stream-episode { border-radius: .65rem; background: var(--surface); }
 .stream-entry { display: flex; justify-content: space-between; align-items: center; gap: .5rem; color: var(--text); text-decoration: none; min-height: 48px; padding: .65rem .85rem; }
 @media (max-width: 38rem) { .stream-header { justify-content: flex-start; } }
+
+.stream-header a.router-link-exact-active { color: var(--accent); }
+.stream-shell main { min-width: 0; }
+.stream-shell :focus-visible { outline-color: #e4d8ff; }

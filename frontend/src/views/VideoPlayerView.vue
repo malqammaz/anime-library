@@ -30,9 +30,9 @@ onMounted(mountVideoPlayer);
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
   button { padding: .5rem .85rem; min-height: 44px; background: #25283a; border: 1px solid #777b90; border-radius: .65rem; color: inherit; font: inherit; cursor: pointer; }
   button:disabled { opacity: .55; }
-  button:focus-visible, input:focus-visible { outline: 3px solid #d6c6ff; outline-offset: 3px; }
-  #next { background: #d6c6ff; border-color: transparent; color: #171224; font-weight: 700; }
-  #seek { display: block; width: 100%; height: 32px; accent-color: #d6c6ff; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #cbb8ff; outline-offset: 3px; }
+  #next { background: #cbb8ff; border-color: transparent; color: #171224; font-weight: 700; }
+  #seek { display: block; width: 100%; height: 32px; accent-color: #cbb8ff; }
   #time { font-variant-numeric: tabular-nums; margin-inline-start: 0; }
   #status { margin: .35rem 0; }
   #status:empty { display: none; }
@@ -62,8 +62,8 @@ onMounted(mountVideoPlayer);
   .actions #full { margin-left: auto; }
   .actions #time { white-space: nowrap; }
   #seek { appearance: none; background: transparent; cursor: pointer; }
-  #seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, #d6c6ff var(--played, 0%), #ffffff50 var(--played, 0%)); }
-  #seek::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; background: #d6c6ff; }
+  #seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, #cbb8ff var(--played, 0%), #ffffff70 var(--played, 0%)); }
+  #seek::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: #cbb8ff; }
   #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
-  #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: #d6c6ff; }
+  #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: #cbb8ff; }
 </style>

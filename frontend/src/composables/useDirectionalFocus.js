@@ -1,7 +1,7 @@
 export function moveFocus(event) {
   const directions = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
   const vector = directions[event.key];
-  if (!vector || !event.target.matches('[data-tv]')) return;
+  if (!vector || !event.target.matches('[data-tv]:not(input):not(select)')) return;
   const origin = event.target.getBoundingClientRect();
   const [x, y] = vector;
   let best;

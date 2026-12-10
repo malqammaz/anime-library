@@ -44,6 +44,11 @@
   .actions { flex-wrap: nowrap; }
   .actions #full { margin-left: auto; }
   .actions #time { white-space: nowrap; }
+  #seek { appearance: none; background: transparent; cursor: pointer; }
+  #seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, #d6c6ff var(--played, 0%), #ffffff50 var(--played, 0%)); }
+  #seek::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -5px; border-radius: 50%; background: #d6c6ff; }
+  #seek::-moz-range-track { height: 5px; border-radius: 5px; background: #ffffff50; }
+  #seek::-moz-range-progress { height: 5px; border-radius: 5px; background: #d6c6ff; }
 </style>
 </head>
 <body>
@@ -79,6 +84,7 @@
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     $('seek').max = Math.ceil(duration);
     $('seek').value = Math.floor(video.currentTime);
+    $('seek').style.setProperty('--played', (duration ? Math.min(100, video.currentTime / duration * 100) : 0) + '%');
     $('seek').disabled = duration <= 0;
     $('time').textContent = timeFormat(video.currentTime) + ' / ' + timeFormat(duration);
     $('seek').setAttribute('aria-valuetext', timeFormat(video.currentTime));
@@ -97,11 +103,13 @@
   let hideTimer;
   function showControls() {
     clearTimeout(hideTimer);
+    if (controls.classList.contains('idle')) send('player-controls-active');
     controls.classList.remove('idle');
     if (!video.paused && !video.ended) {
       hideTimer = setTimeout(() => {
         if (controls.contains(document.activeElement)) $('stage').focus({preventScroll: true});
         controls.classList.add('idle');
+        send('player-controls-idle');
       }, 4000);
     }
   }
@@ -137,6 +145,7 @@
   };
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== window.parent) return;
+    if (event.data?.type === 'show-player-controls') { showControls(); return; }
     if (event.data?.type === 'play-next-episode') {
       canAdvance = event.data.next === true;
       $('next').disabled = false;

@@ -162,9 +162,10 @@ button:disabled { cursor: default; color: var(--muted); opacity: .75; }
 .empty { text-align: center; padding-block: 2rem; }
 .empty p { margin: 0 0 .5rem; }
 footer { margin-top: 3rem; padding-block: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem; }
-#video-dialog { width: min(57rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); border: 1px solid var(--line); border-radius: 1rem; position: relative; padding: 0; background: #090a10; color: var(--text); }
+#video-dialog { width: min(57rem, calc(100% - 1.5rem), calc((100dvh - 1.5rem) * 16 / 9)); max-height: calc(100dvh - 1.5rem); border: 1px solid var(--line); border-radius: 1rem; position: fixed; inset: 0; margin: auto; overflow: hidden; padding: 0; background: #090a10; color: var(--text); }
+html:has(#video-dialog[open]) { overflow: hidden; }
 #video-dialog::backdrop { background: #080910c9; }
-#video-frame { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: calc(100dvh - 7rem); border: 0; border-radius: .6rem; background: black; }
+#video-frame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: black; }
 
 @media (max-width: 40rem) {
   .grid, .latest-episode-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
@@ -190,3 +191,8 @@ footer { margin-top: 3rem; padding-block: 1.2rem; border-top: 1px solid var(--li
   line-height: 1;
 }
 #close-player:hover { background: transparent; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #close-player { transition: opacity .18s ease; }
+}
+#video-dialog.controls-idle #close-player:not(:focus-visible) { opacity: 0; pointer-events: none; }

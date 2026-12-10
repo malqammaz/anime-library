@@ -83,6 +83,7 @@ try {
  await page.goto(base);
  await page.locator('.stream-poster').first().waitFor();
  await page.waitForTimeout(1000);
+ await check('Desktop catalog uses five poster columns',async()=>{assert.equal(await page.locator('.stream-posters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),5);});
  await check('Homepage shows six posters and a real-progress shelf',async()=>{assert.equal(await page.locator('.stream-poster').count(),6);await page.getByRole('heading',{name:'متابعة المشاهدة'}).waitFor();assert.match(await page.locator('.stream-tile').first().innerText(),/متبقٍ/);});
  await check('Favorites and dismissible shelf',async()=>{await page.locator('.favorite-button').first().click();await page.getByRole('button',{name:'قائمتي',exact:true}).click();assert.equal(await page.locator('.stream-poster').count(),1);await page.getByRole('button',{name:'الكل',exact:true}).click();await page.locator('.dismiss-button').first().click();assert.equal(await page.getByRole('heading',{name:'متابعة المشاهدة'}).count(),0);await page.getByRole('link',{name:'الإعدادات'}).click();await page.getByRole('button',{name:'إظهار الكل'}).click();await page.getByRole('link',{name:'المكتبة',exact:true}).first().click();await page.locator('.stream-poster').first().waitFor();});
  await check('Favorites and settings synchronize to a fresh device without login',async()=>{
@@ -149,6 +150,7 @@ try {
  await intercept(mobile);
  const mp=await mobile.newPage();
  await mp.goto(base);await mp.locator('.stream-poster').first().waitFor();await mp.waitForTimeout(1000);
+ await check('Mobile catalog retains two poster columns',async()=>{assert.equal(await mp.locator('.stream-posters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),2);});
  await check('Mobile layout has no horizontal page overflow',async()=>{assert.ok(await mp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));});
  await shot(mp,'07-mobile-home');
  await check('Mobile filter bar remains on one line and touch targets are large',async()=>{assert.equal(await mp.locator('.filters').evaluate(el=>new Set([...el.children].map(c=>Math.round(c.getBoundingClientRect().top))).size),1);assert.ok(await mp.locator('.favorite-button').first().evaluate(el=>el.offsetWidth>=44&&el.offsetHeight>=44));});

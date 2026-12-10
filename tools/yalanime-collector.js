@@ -37,28 +37,78 @@ const numberOf = value => {
   return m ? Number(m[1]) : null;
 };
 const candidates = new Map();
-for (const a of document.querySelectorAll('a[href]')) {
-  const url = absolute(a.getAttribute('href'), location.href);
-  if (!url || new URL(url).origin !== origin) continue;
-  let decoded = url;
-  try { decoded = decodeURIComponent(url); } catch {}
-  const text = clean(a.textContent || a.getAttribute('aria-label'));
-  const inEpisodes = a.closest('#epsGrid, .epsGrid, #show-episodes, .show-episodes, .episodes-list, .episode-list');
-  const number = numberOf(text) ?? numberOf(decoded);
-  if (!inEpisodes && number === null) continue;
-  if (/الحلقة التالية|الحلقة السابقة|تفاصيل الحلقة/.test(text)) continue;
-  const u = new URL(url);
-  u.hash = '';
-  const key = u.href;
-  const old = candidates.get(key);
-  if (!old || numberOf(text) !== null) candidates.set(key, { number, title: number === null ? text : `الحلقة ${number}`, url: key });
+const paginationErrors = [];
+let pagesRead = 1;
+const GRID = '#epsGrid, .show-info__episodes-grid, .epsGrid, #show-episodes, .show-episodes, .episodes-list, .episode-list';
+function collectCandidates(root, base, scoped = false) {
+  const grid = root.querySelector(GRID);
+  for (const a of (grid || root).querySelectorAll('a[href]')) {
+    const url = absolute(a.getAttribute('href'), base);
+    if (!url || new URL(url).origin !== origin) continue;
+    let decoded = url;
+    try { decoded = decodeURIComponent(url); } catch {}
+    const text = clean(a.textContent || a.getAttribute('aria-label'));
+    const ep = a.closest('.show-info__ep[data-ep]');
+    const explicit = ep?.getAttribute('data-ep');
+    const number = explicit && /^\d+$/.test(explicit) ? Number(explicit) : numberOf(text) ?? numberOf(decoded);
+    if (!grid && !scoped && number === null) continue;
+    if (number === null || !Number.isSafeInteger(number) || number < 1) continue;
+    if (/الحلقة التالية|الحلقة السابقة|تفاصيل الحلقة/.test(text)) continue;
+    const u = new URL(url);
+    u.hash = '';
+    const watch = /\/watch\/?(?:\?|$)/.test(u.href);
+    const old = candidates.get(number);
+    if (!old || (watch && !old.watch)) {
+      candidates.set(number, {number, title: 'الحلقة ' + number, url: u.href, watch});
+    }
+  }
 }
-// On Yalanime the watch links identify this show's episodes precisely.
-let episodes = [...candidates.values()];
-if (episodes.some(e => /\/watch\/?(?:\?|$)/.test(e.url))) {
-  episodes = episodes.filter(e => /\/watch\/?(?:\?|$)/.test(e.url));
+collectCandidates(document, location.href);
+const chunks = document.querySelector('.show-info__episodes-chunks[data-anime-id]');
+if (chunks) {
+  const animeId = chunks.getAttribute('data-anime-id');
+  const buttons = [...chunks.querySelectorAll('.show-info__episodes-chunk-btn[data-paged]')];
+  const pageNumbers = [...new Set(buttons.filter(btn => !btn.classList.contains('active')).map(btn => btn.getAttribute('data-paged')))]
+    .filter(page => /^\d+$/.test(page) && Number(page) > 0)
+    .sort((a,b) => Number(a)-Number(b));
+  let config;
+  for (const script of document.querySelectorAll('script:not([src])')) {
+    const match = script.textContent.match(/(?:var\s+)?animeProAjax\s*=\s*(\{[^\r\n;]*\})\s*;/);
+    if (match) { try { config = JSON.parse(match[1]); break; } catch {} }
+  }
+  const ajaxUrl = config?.ajaxurl && absolute(config.ajaxurl, location.href);
+  if (pageNumbers.length && (!/^\d+$/.test(animeId) || !ajaxUrl || new URL(ajaxUrl).origin !== origin || new URL(ajaxUrl).pathname !== '/wp-admin/admin-ajax.php')) {
+    paginationErrors.push('Episode pagination configuration missing or invalid');
+  } else {
+    for (const page of pageNumbers) {
+      if (candidates.size >= MAX_EPISODES || Date.now() >= deadline) {
+        paginationErrors.push('Episode pagination stopped at collection limit');
+        break;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(TIMEOUT_MS, deadline - Date.now()));
+      try {
+        const body = new URLSearchParams({action:'anime_pro_get_episodes_chunk', anime_id:animeId, paged:page});
+        if (typeof config.nonce === 'string' && config.nonce) body.set('nonce', config.nonce);
+        const response = await fetch(ajaxUrl, {method:'POST', body, credentials:'same-origin', signal:controller.signal});
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        if (response.url && new URL(response.url).origin !== origin) throw new Error('Unexpected redirect outside site');
+        const json = await response.json();
+        if (json?.success !== true || typeof json.data?.html !== 'string' || !json.data.html.trim()) throw new Error('Invalid episode range response');
+        const fragment = new DOMParser().parseFromString(json.data.html, 'text/html');
+        const before = candidates.size;
+        collectCandidates(fragment, location.href, true);
+        if (candidates.size === before) throw new Error('No new episodes in requested range');
+        pagesRead++;
+      } catch (error) {
+        paginationErrors.push('Episode range ' + page + ': ' + String(error.message || error));
+      } finally { clearTimeout(timer); }
+      if (page !== pageNumbers[pageNumbers.length - 1] && Date.now() + REQUEST_DELAY_MS < deadline) await new Promise(resolve => setTimeout(resolve, REQUEST_DELAY_MS));
+    }
+  }
 }
-episodes.sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity));
+let episodes = [...candidates.values()].map(({watch, ...episode}) => episode);
+episodes.sort((a, b) => a.number - b.number);
 const discovered = episodes.length;
 episodes = episodes.slice(0, MAX_EPISODES);
 if (!episodes.length) return {
@@ -162,8 +212,10 @@ return {
   page: location.href,
   discovered,
   processed: results.length,
-  truncated: discovered > results.length,
-  note: 'روابط السيرفرات مستخرجة فقط ولم يتم التحقق من تشغيلها. يجمع الحلقات المدرجة في الصفحة الحالية؛ لا يجتاز صفحات القوائم تلقائياً.',
+  truncated: discovered > results.length || paginationErrors.length > 0,
+  pagesRead,
+  paginationErrors,
+  note: 'روابط السيرفرات مستخرجة فقط ولم يتم التحقق من تشغيلها. يتابع نطاقات الحلقات المتاحة ويبلّغ عن أي نطاق تعذّر تحميله.',
   episodes: results
 };
 

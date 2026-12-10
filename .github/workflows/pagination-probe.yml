@@ -1,48 +1,38 @@
-name: Episode pagination probe
+name: Episode pagination verification
 on:
   push:
     branches: [fix/episode-pagination]
-    paths: ['.github/workflows/pagination-probe.yml']
+    paths: ['.github/workflows/pagination-probe.yml','tools/yalanime-collector.js','tools/sync-library.mjs','tools/episode-pagination.test.mjs']
 permissions:
   contents: read
 jobs:
-  inspect:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Inspect episode range markup (metadata only)
+      - run: node --test tools/episode-pagination.test.mjs
+      - name: Verify real episode list only (no media or database changes)
         run: |
           node --input-type=module <<'JS'
-          import {fetchPage} from './tools/sync-library.mjs';
+          import {readFile} from 'node:fs/promises';
           import {DOMParser} from 'linkedom';
+          import {fetchPage} from './tools/sync-library.mjs';
+          import assert from 'node:assert/strict';
+          const source=await readFile('./tools/yalanime-collector.js','utf8');
           const url='https://yalanime.com/anime/'+encodeURIComponent('أنمي-fullmetal-alchemist-brotherhood-2009-مترجم-كامل')+'/';
           const r=await fetchPage(url,{signal:AbortSignal.timeout(25000)});
-          console.log('HTTP',r.status);
-          if(!r.ok)process.exit(1);
-          const html=await r.text();
-          const doc=new DOMParser().parseFromString(html,'text/html');
-          for(const el of doc.querySelectorAll('button,a')) {
-            const t=el.textContent.trim().replace(/\s+/g,' ');
-            if(/^\d+\s*[-–]\s*\d+$/.test(t))console.log('RANGE',el.outerHTML.slice(0,1800));
-          }
-          for(const el of doc.querySelectorAll('#epsGrid,.epsGrid,#show-episodes,.show-episodes,.episodes-list,.episode-list')) {
-            console.log('GRID',el.tagName,el.id,el.className,'anchors',el.querySelectorAll('a[href]').length);
-            console.log('GRID_ATTRIBUTES',Array.from(el.attributes).map(a=>a.name+'='+a.value.slice(0,300)).join(' '));
-          }
-          for (const el of doc.querySelectorAll('.show-info__episodes-chunk-btn')) {
-            let parent=el.parentElement;
-            for(let i=0;parent&&i<4;i++,parent=parent.parentElement)console.log('PARENT',parent.tagName,Array.from(parent.attributes).map(a=>a.name+'='+a.value.slice(0,160)).join(' '));
-          }
-          const script=doc.querySelector('script[src*="/anime-pro/assets/js/core.js"]');
-          if(!script)throw new Error('Missing pagination script');
-          const js=await (await fetchPage(new URL(script.getAttribute('src'),url).href,{signal:AbortSignal.timeout(20000)})).text();
-          for(const needle of ['show-info__episodes-chunk-btn','epsGrid','load_episodes','data-paged','episodes_chunk']) {
-            let start=0,i,count=0;
-            while((i=js.indexOf(needle,start))>=0 && count++<5) {console.log('PAGINATION_HINT',needle,js.slice(Math.max(0,i-500),i+1600));start=i+needle.length;}
-          }
+          assert.ok(r.ok);
+          const location=new URL(r.url||url);
+          const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+          const invoke=new (Object.getPrototypeOf(async function(){}).constructor)('document','location','DOMParser','fetch','isUploaded',source);
+          const result=await invoke(doc,location,DOMParser,(url,opts)=>fetchPage(url,opts),()=>true);
+          console.log(JSON.stringify({discovered:result.discovered,pagesRead:result.pagesRead,processed:result.processed,truncated:result.truncated,paginationErrors:result.paginationErrors,numbers:result.episodes.map(e=>e.number)}));
+          assert.deepEqual(result.episodes.map(e=>e.number),Array.from({length:64},(_,i)=>i+1));
+          assert.equal(result.pagesRead,2);
+          assert.equal(result.truncated,false);
           JS

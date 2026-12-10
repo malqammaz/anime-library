@@ -34,6 +34,10 @@ jobs:
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/watch-history-v3.test.sql
       - name: Verify shared preferences without authentication
         run: psql postgresql://postgres:fixture@localhost:5432/postgres -f tools/shared-preferences.test.sql
+      - name: Install root dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify episode pagination
+        run: node --test tools/episode-pagination.test.mjs
       - name: Verify V3 utilities
         run: node --test tools/v3.test.mjs tools/catalog-cache.test.mjs
       - name: Install frontend dependencies

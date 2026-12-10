@@ -22,8 +22,21 @@ export function useEpisodePlayer({anime, episode, route, busy, watched, syncHist
       new URLSearchParams({asset, next: hasNext ? '1' : '0', progress: progressKey(anime.value, item, episodeKey), title: anime.value.title + ' · ' + item.title}) : '';
   }, {immediate: true});
 
+  function configuration(show,item,index){return {key:progressKey(show,item,episodeKey),segments:item.segments||[],thumbnails:item.timelineThumbnails||[],episodes:show.episodes.map((e,position)=>({position,title:e.title,current:position===index}))};}
+  async function navigate(show,ai,position,event){
+    const target=show.episodes[position];if(!target)return;
+    const asset=target.links.map(assetOf).find(Boolean);
+    if(asset)pendingEpisode=target;
+    try{
+      if(!asset&&document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
+      await router.push(episodeHref(show,ai,target,position));
+      if(asset&&episode.value===target&&event.source===frame.value?.contentWindow)event.source.postMessage({type:'play-next-episode',asset,next:Boolean(show.episodes[position+1]),progress:progressKey(show,target,episodeKey),title:show.title+' · '+target.title,configuration:configuration(show,target,position)},location.origin);
+    }finally{pendingEpisode=undefined;}
+  }
   async function playerMessage(event) {
     if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
+    if(event.data?.type==='player-ready'&&episode.value){event.source.postMessage({type:'player-configuration',...configuration(anime.value,episode.value,route.value.ei)},location.origin);return;}
+    if(event.data?.type==='episode-select-request'&&!advancing){const position=event.data.position;if(!Number.isInteger(position)||position===route.value.ei||!anime.value?.episodes[position])return;advancing=true;try{await navigate(anime.value,route.value.ai,position,event);}finally{advancing=false;}return;}
     if (event.data?.type === 'episode-finished') {
       if(episode.value&&event.data.key===progressKey(anime.value,episode.value,episodeKey)&&!isEpisodeWatched(watched.value,anime.value,episode.value))void syncHistory(watchIdentity(anime.value,episode.value),true);
       return;
@@ -48,7 +61,7 @@ export function useEpisodePlayer({anime, episode, route, busy, watched, syncHist
       const navigationFailure = await router.push(episodeHref(show, ai, next, ei + 1));
       if (navigationFailure && episode.value === current) { failure(); return; }
       if (asset && episode.value === next && event.source === frame.value?.contentWindow) {
-        event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[ei + 2]), progress: progressKey(show, next, episodeKey), title: show.title + ' · ' + next.title}, location.origin);
+        event.source.postMessage({type: 'play-next-episode', asset, next: Boolean(show.episodes[ei + 2]), progress: progressKey(show, next, episodeKey), title: show.title + ' · ' + next.title, configuration:configuration(show,next,ei+1)}, location.origin);
       }
     } finally {
       pendingEpisode = undefined;

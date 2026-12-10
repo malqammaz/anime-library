@@ -1,5 +1,6 @@
 import {createEpisodeProgress} from './episodeProgress.js';
 import {cacheProgress,readCachedProgress,formatTime} from './progressSummary.js';
+import {mountPlayerExtras} from './playerExtras.js';
 import {createAutoAdvance} from './autoAdvance.js';
 import {readPreferences,updatePreferences,speeds} from '../utils/preferences.js';
 
@@ -31,7 +32,7 @@ export function mountVideoPlayer() {
     seconds:()=>readPreferences().countdown,enabled:()=>readPreferences().autoAdvance,
     now:()=>performance.now(),schedule:setInterval,cancelTimer:clearInterval
   });
-  const send = type => window.parent.postMessage({type}, location.origin);
+  const send = (type,data={}) => window.parent.postMessage({type,...data}, location.origin);
   function update() {
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     $('seek').max = Math.ceil(duration);
@@ -92,6 +93,7 @@ export function mountVideoPlayer() {
     }
   }
   const stage = $('stage');
+  const extras=mountPlayerExtras({video,stage,seek,send,document,window});
   stage.addEventListener('pointermove', autoAdvance.cancelVisible);
   stage.addEventListener('pointerdown', autoAdvance.cancelVisible);
   for (const interaction of ['pointermove', 'pointerdown', 'focusin', 'input']) {
@@ -126,6 +128,7 @@ export function mountVideoPlayer() {
   };
   window.addEventListener('message', event => {
     if (event.origin !== location.origin || event.source !== window.parent) return;
+    if(event.data?.type==='player-configuration'){extras.configure(event.data);return;}
     if (event.data?.type === 'show-player-controls') { showControls(); return; }
     if (event.data?.type === 'play-next-episode') {
       autoAdvance.reset();
@@ -135,6 +138,7 @@ export function mountVideoPlayer() {
       $('status').textContent = '';
       $('play').focus();
       setTitle(event.data.title);
+      extras.configure(event.data.configuration||{});
       savePosition();
       void loadVideo(event.data.asset, event.data.progress);
       return;
@@ -149,6 +153,7 @@ export function mountVideoPlayer() {
     autoAdvance.cancelVisible();
     showControls();
     const current = document.activeElement;
+    if(current?.closest?.('#episode-picker,#segment-editor'))return;
     if (current === $('volume') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     if (event.code === 'Space' && current?.tagName === 'BUTTON' && current !== $('play')) return;
     if (event.code === 'Space') {
@@ -156,7 +161,7 @@ export function mountVideoPlayer() {
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       seek(video.currentTime + (event.key === 'ArrowRight' ? 5 : -5));
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      const options = [$('seek'), $('backward'), $('play'), $('forward'), $('mute'), $('volume'), $('speed'), $('restart'), $('full'), $('next')].filter(control => !control.disabled && !control.hidden);
+      const options = [$('seek'), $('backward'), $('play'), $('forward'), $('mute'), $('volume'), $('speed'), $('restart'), $('pip'), $('episodes'), $('segment-settings'), $('full'), $('skip-segment'), $('next')].filter(control => control&&!control.disabled&&!control.hidden);
       const index = options.indexOf(current);
       const offset = event.key === 'ArrowUp' ? -1 : 1;
       (index < 0 ? $('play') : options[index + offset])?.focus();
@@ -216,4 +221,5 @@ export function mountVideoPlayer() {
   }
   video.autoplay = false;
   void loadVideo(asset, params.get('progress'));
+  if(window.parent!==window)send('player-ready');
 }

@@ -1,0 +1,20 @@
+{
+  "id": "/anime-library/",
+  "name": "مكتبتي · الأنمي",
+  "short_name": "مكتبتي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/anime-library/",
+  "scope": "/anime-library/",
+  "display": "standalone",
+  "theme_color": "#0c0b0c",
+  "background_color": "#0c0b0c",
+  "icons": [
+    {
+      "src": "site-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -25,6 +25,8 @@ function normalizeEpisode(episode, index) {
   return {
     number,
     ...(safeUrl(episode.thumbnail || episode.image || '') && {thumbnail:safeUrl(episode.thumbnail || episode.image)}),
+    ...(Array.isArray(episode.segments)&&{segments:episode.segments.filter(s=>s&&['intro','outro'].includes(s.kind)&&Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.start>=0&&s.end>s.start&&s.end<=86400)}),
+    ...(Array.isArray(episode.timelineThumbnails)&&{timelineThumbnails:episode.timelineThumbnails.flatMap(t=>t&&Number.isFinite(t.start)&&Number.isFinite(t.end)&&t.end>t.start&&t.start>=0&&safeUrl(t.url)?[{start:t.start,end:t.end,url:safeUrl(t.url)}]:[])}),
     ...(Number.isSafeInteger(episode.addedOrder) && episode.addedOrder > 0 && {addedOrder: episode.addedOrder}),
     title: String(episode.title || `الحلقة ${number}`),
     links: episode.links.map(normalizeLink),

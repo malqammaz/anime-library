@@ -40,7 +40,9 @@ function normalizeAnime(anime, index) {
   return {
     ...(anime.catalogId != null && {catalogId: String(anime.catalogId)}),
     title: String(anime.title || anime.name || `أنمي ${index + 1}`),
-    animeUrl: safeUrl(anime.animeUrl),
+    source_urls: Object.fromEntries(Object.entries(anime.source_urls ?? {}).map(
+      ([provider, url]) => [provider, safeUrl(url)]
+    )),
     image: safeUrl(anime.image || anime.poster || ''),
     episodes: (anime.episodes || []).map(normalizeEpisode),
   };

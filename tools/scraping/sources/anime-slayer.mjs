@@ -1,50 +1,13 @@
 import {setTimeout as wait} from 'node:timers/promises';
-import {chromium} from 'playwright-core';
+
 import {get as httpsGet} from 'node:https';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
-import {pageKey, numberOf} from '../catalog/library-merge.mjs';
+import {source} from './providers.mjs';
+import {numberOf} from '../catalog/library-merge.mjs';
 
 const site = 'https://animeslayer.to';
-const aliases = new Map([
-  ['rakudai kenja no gakuin musou', 'Rakudai Kenja no Gakuin Musou: Nidome no Tensei, S-Rank Cheat Majutsushi Boukenroku'],
-  ['overgeared', 'Tempal: Item no Chikara'],
-  ['sparks of tomorrow', 'Nijusseiki Denki Mokuroku: Eureka Evrika'],
-  ['a certain dark item', 'Toaru Anbu no Item'],
-  ['horror collector', 'Kyoufu Collector'],
-  ['reincarnated as a sword', 'Tensei shitara Ken deshita'],
-  ['reincarnated as a sword season 2', 'Tensei shitara Ken deshita II'],
-  ['summer time rendering', 'Summertime Render'],
-  ['the laid off cheat granting mage enjoys a second lease on life',
-    'Tsuihou sareta Cheat Fuyo Majutsushi wa Kimama na Second Life wo Ouka suru. Ore wa Buki dake ja Naku, Arayuru Mono ni "Kyouka Point" wo Fuyo Dekiru shi, Ore no Ishi de Itsudemo Kouka wo Kaijo Dekiru kedo, Nokotta Hitotachi Daijoubu?'],
-  ['the vermilion mask', 'Shuiro no Kamen'],
-  ['aoashi season 2', 'Ao Ashi Season 2'],
-  ['the exiled heavy knight knows how to game the system', 'Tsuihou sareta Tensei Juukishi wa Game Chishiki de Musou suru'],
-]);
-// Verified catalog pages. Still check the displayed title and release year on every run.
-const knownPages = new Map([
-  ['a certain dark item', '/e/Toaru-Anbu-no-Item'],
-  ['aoashi season 2', '/e/Ao-Ashi-Season-2'],
-  ['black clover season 2', '/e/Black-Clover-2nd-Season'],
-  ['fullmetal alchemist', '/e/Fullmetal-Alchemist'],
-  ['fullmetal alchemist: brotherhood', '/e/Fullmetal-Alchemist-x4-Brotherhood'],
-  ['horror collector', '/e/Kyoufu-Collector'],
-  ['log horizon', '/e/Log-Horizon'],
-  ['overgeared', '/e/Tempalx3-Item-no-Chikara'],
-  ['psyren', '/e/Psyren'],
-  ['rakudai kenja no gakuin musou', '/e/Rakudai-Kenja-no-Gakuin-Musoux3-Nidome-no-Tenseix2-Sx4Rank-Cheat-Majutsushi-Boukenroku'],
-  ['reincarnated as a sword', '/e/Tensei-shitara-Ken-Deshita'],
-  ['reincarnated as a sword season 2', '/e/Tensei-shitara-Ken-deshita-2'],
-  ['sparks of tomorrow', '/e/Nijusseiki-Denki-Mokurokux3-Eureka-Evrika'],
-  ['summer time rendering', '/e/Summertime-Render'],
-  ['the exiled heavy knight knows how to game the system', '/e/Tsuihou-sareta-Tensei-Juukishi-wa-Game-Chishiki-de-Musou-suru'],
-  ['the vermilion mask', '/e/Shuiro-no-Kamen'],
-  ['tokyo revengers: santen sensou hen', '/e/Tokyo-Revengersx3-Santen-Sensoux4hen'],
-  ['yomi no tsugai', '/e/Yomi-no-Tsugai'],
-]);
-const normalize = text => String(text).toLowerCase().replace(/(\d+)(?:nd|rd|th|st) season/g, 'season $1')
-  .replace(/[^\p{L}\p{N}]+/gu, '');
 const timeout = (deadline, max) => {
   const left = deadline - Date.now();
   if (left <= 0) throw new Error('Anime Slayer deadline reached');
@@ -52,10 +15,9 @@ const timeout = (deadline, max) => {
 };
 
 export async function listEpisodes(show, deadline, request = fetch) {
-  const year = decodeURIComponent(new URL(show.animeUrl).pathname).match(/-(19\d\d|20\d\d)(?:-|\/|$)/)?.[1];
-  if (!year || !show.title) return new Map();
-  const title = aliases.get(show.title.toLowerCase()) || show.title;
-  const query = title.split(/[;:]/)[0].split(' ').slice(0, 6).join(' ').replace(/\s+season \d+$/i, '');
+  const configured = source(show, 'anime_slayer');
+  if (!configured) return new Map();
+  const path = configured.slice(site.length);
   const get = async path => {
     for (let attempt = 0; attempt < 2; attempt++) {
       const res = await request(site + path, {signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual'});
@@ -65,21 +27,9 @@ export async function listEpisodes(show, deadline, request = fetch) {
       await wait(1500);
     }
   };
-  let path = knownPages.get(show.title.toLowerCase());
-  if (!path) {
-    const response = await get('/api/search.php?q=' + encodeURIComponent(query));
-    const data = JSON.parse((await response.text()).trim());
-    const matches = (Array.isArray(data) ? data : data.results ?? data.data ?? []).filter(row =>
-      normalize(row.title) === normalize(title) && String(row.season) === year && row.type === 'مسلسل');
-    if (matches.length !== 1) return new Map();
-    const slug = /^\/title\/(?:id\/)?([\w-]+)$/.exec(matches[0].href)?.[1];
-    if (!slug) return new Map();
-    path = '/e/' + slug;
-  }
   const html = await (await get(path)).text();
   const heading = html.match(/<title>(.*?) - Anime Slayer/i)?.[1];
   if (!heading) throw new Error('Missing catalog heading');
-  if (normalize(heading?.replaceAll('&quot;', '"')) !== normalize(title) || html.match(/const mwsem\s*=\s*"(\d+)"/)?.[1] !== year) return new Map();
   const list = html.match(/const episodesData\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ?? '';
   const episodes = new Map();
   const fragments = new Set();
@@ -91,6 +41,7 @@ export async function listEpisodes(show, deadline, request = fetch) {
     fragments.add(fragment);
     episodes.set(n, site + path + '#' + fragment);
   }
+  if (episodes.size && !show.title) show.title = heading.trim();
   return episodes;
 }
 
@@ -104,6 +55,7 @@ function allowedVideo(raw) {
 // Run the site's ordinary player in a fresh browser without workflow credentials.
 // Only the first-party UI loads. Media is streamed separately after validation.
 async function usePlayer(url, number, deadline, consume) {
+  const {chromium} = await import('playwright-core');
   const browser = await chromium.launch({
     channel: 'chrome', chromiumSandbox: true, env: {PATH: process.env.PATH, HOME: process.env.HOME},
     timeout: timeout(deadline, 20000),
@@ -206,8 +158,8 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
   async function worker() {
     while (queue.length && Date.now() < deadline) {
       const show = queue.shift();
-      const key = pageKey(show?.animeUrl);
-      if (!key || !key.startsWith('yalanime.com/')) continue;
+      if (!source(show, 'anime_slayer', log)) continue;
+      const key = show.catalogId;
       try {
         const episodes = await list(show, deadline);
         if (!episodes.size) continue;
@@ -223,6 +175,6 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
     }
   }
   await Promise.all([worker(), worker()]);
-  log('Anime Slayer matched ' + index.size + ' series');
+  log('Anime Slayer indexed ' + index.size + ' series');
   return index;
 }

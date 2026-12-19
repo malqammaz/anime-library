@@ -43,8 +43,8 @@ as $$
     'anime', coalesce((
       select jsonb_agg(
         a.details || jsonb_strip_nulls(jsonb_build_object(
-          'catalogId', a.id, 'title', a.title, 'animeUrl', a.source_url, 'image', a.image_url
-        )) || jsonb_build_object('episodes', coalesce((
+          'catalogId', a.id, 'title', a.title, 'image', a.image_url
+        )) || jsonb_build_object('source_urls', coalesce(a.source_urls, '{}'::jsonb), 'episodes', coalesce((
           select jsonb_agg(e.details || jsonb_strip_nulls(jsonb_build_object(
             'title', e.title, 'links', e.links
           )) order by e.position)
@@ -84,14 +84,14 @@ begin
       select id into strict anime_id_value from public.animes
         where id = (anime_item.value->>'catalogId')::bigint;
       update public.animes
-        set title = anime_item.value->>'title', source_url = anime_item.value->>'animeUrl',
+        set title = anime_item.value->>'title',
           image_url = anime_item.value->>'image',
-          details = anime_item.value - array['catalogId', 'episodes', 'title', 'animeUrl', 'image']
+          details = anime_item.value - array['catalogId', 'episodes', 'title', 'source_urls', 'image']
         where id = anime_id_value;
     else
-      insert into public.animes (title, source_url, image_url, details)
-      values (anime_item.value->>'title', anime_item.value->>'animeUrl', anime_item.value->>'image',
-        anime_item.value - array['episodes', 'title', 'animeUrl', 'image'])
+      insert into public.animes (title, source_urls, image_url, details)
+      values (anime_item.value->>'title', coalesce(anime_item.value->'source_urls', '{}'::jsonb), anime_item.value->>'image',
+        anime_item.value - array['episodes', 'title', 'source_urls', 'image'])
       returning id into anime_id_value;
     end if;
     if anime_id_value = any(processed_anime_ids) then
@@ -114,9 +114,7 @@ begin
       on conflict (anime_id, number) do update set position = excluded.position,
         title = excluded.title, links = excluded.links, details = excluded.details;
     end loop;
-    delete from public.episodes where anime_id = anime_id_value and not (number = any(episode_numbers));
   end loop;
-  delete from public.animes where not (id = any(processed_anime_ids));
   return next_revision;
 end;
 $$;

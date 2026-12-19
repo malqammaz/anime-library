@@ -22,3 +22,4 @@ begin
   perform public.maintain_anime_catalog('restore','RESTORE CATALOG');
   if before_rows is distinct from (public.read_relational_catalog()->'document') then raise exception 'Restore mismatch'; end if;
 end $$;
+\ir multiple-source-urls.test.sql

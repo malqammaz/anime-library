@@ -1,5 +1,3 @@
-const titleKey = value => String(value ?? '').normalize('NFKC').trim()
-  .replace(/^[اأإ]نمي\s+/, '').replace(/\s+/g, ' ').toLowerCase();
 export function pageKey(value) {
   try {
     const url = new URL(value);
@@ -17,24 +15,17 @@ function safeUrl(value) {
   if (!/^https?:$/.test(url.protocol)) throw new Error('Invalid URL');
   return url.href;
 }
-export function mergeCollected(library, collected, {onlyExisting = true} = {}) {
+export function mergeCollected(library, collected) {
   if (!Array.isArray(library.anime)) throw new Error('The catalog must contain an anime array');
   const staged = structuredClone(library);
   const counts = {shows: 0, addedEpisodes: 0, updatedEpisodes: 0};
   for (const data of collected) {
     if (typeof data.title !== 'string' || !data.title.trim() || !Array.isArray(data.episodes)) throw new Error('Invalid extracted anime');
-    const key = pageKey(data.animeUrl);
-    if (!key) throw new Error('Invalid anime URL');
-    let show = staged.anime.find(a => a && (
-      (key && pageKey(a.animeUrl) === key) ||
-      (data.originalUrl && pageKey(a.animeUrl) === pageKey(data.originalUrl)) ||
-      (a.title && titleKey(a.title) === titleKey(data.title))
-    ));
-    // Respect entries removed while a scheduled run was collecting data.
-    if (!show && onlyExisting) continue;
-    if (!show) { show = {title: data.title, animeUrl: data.animeUrl, episodes: []}; staged.anime.push(show); }
+    const show = staged.anime.find(a => a.catalogId != null &&
+      String(a.catalogId) === String(data.catalogId));
+    // A removed entry or edited URL invalidates the in-flight collection.
+    if (!show || !data.originalUrl || show.source_urls?.yalanime !== data.originalUrl) continue;
     if (typeof show.title !== 'string' || !show.title.trim()) show.title = data.title;
-    show.animeUrl = safeUrl(data.animeUrl);
     if (data.image) show.image = safeUrl(data.image);
     if (!Object.hasOwn(show, 'episodes')) show.episodes = [];
     if (!Array.isArray(show.episodes)) throw new Error('Invalid stored episode list');

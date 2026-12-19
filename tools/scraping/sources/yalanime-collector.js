@@ -14,22 +14,6 @@ const absolute = (value, base) => {
     return /^https?:$/.test(u.protocol) ? u.href : null;
   } catch { return null; }
 };
-function findAnimeUrl(doc, base) {
-  const candidates = [...doc.querySelectorAll('link[rel="canonical"], meta[property="og:url"], .show-info__crumbs-link[href], .breadcrumb a[href], .breadcrumbs a[href]')]
-    .map(el => el.getAttribute('href') || el.getAttribute('content'));
-  candidates.push(base);
-  for (const raw of candidates) {
-    const value = absolute(raw, base);
-    if (!value) continue;
-    const url = new URL(value);
-    if (url.origin === origin && /^\/anime\/[^/]+\/?$/.test(url.pathname)) {
-      url.hash = ''; url.search = '';
-      return url.href;
-    }
-  }
-  return null;
-}
-let animeUrl = findAnimeUrl(document, location.href);
 const clean = value => (value || '').replace(/\s+/g, ' ').trim();
 const numberOf = value => {
   const normalized = value.replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)));
@@ -180,8 +164,7 @@ for (const episode of episodes) {
       } finally { clearTimeout(timer); }
     }
     if (!image) image = findCover(doc, base);
-    if (!animeUrl) animeUrl = findAnimeUrl(doc, base);
-    if ((!image || !animeUrl) && !coverAttempted) {
+    if (!image && !coverAttempted) {
       const details = Array.from(doc.querySelectorAll('a[href]')).find(a => /تفاصيل الحلقة/.test(a.textContent));
       const detailsUrl = details && absolute(details.getAttribute('href'), base);
       if (detailsUrl && new URL(detailsUrl).origin === origin) {
@@ -193,7 +176,6 @@ for (const episode of episodes) {
           if (response.ok && new URL(response.url).origin === origin) {
             const detailsDoc = new DOMParser().parseFromString(await response.text(), 'text/html');
             if (!image) image = findCover(detailsDoc, response.url);
-            if (!animeUrl) animeUrl = findAnimeUrl(detailsDoc, response.url);
           }
         } catch {} finally { clearTimeout(timer); }
       }
@@ -207,7 +189,6 @@ for (const episode of episodes) {
 }
 return {
   title: animeTitle,
-  ...(animeUrl ? { animeUrl } : {}),
   ...(image ? { image } : {}),
   page: location.href,
   discovered,

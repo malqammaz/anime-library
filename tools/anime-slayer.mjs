@@ -119,6 +119,7 @@ async function usePlayer(url, number, deadline, consume) {
     });
     const pageResponse = await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
     if (!pageResponse?.ok()) throw new Error('Player page HTTP ' + pageResponse?.status());
+    if (!await page.locator('#video-player').count()) throw new Error('Player missing from episode page');
     await page.locator('#video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]').waitFor({
       state: 'attached', timeout: timeout(deadline, 40000),
     });
@@ -146,7 +147,15 @@ async function usePlayer(url, number, deadline, consume) {
   }
 }
 
-export async function downloadFallback(url, number, directory, deadline, minutes, tryMega) {
+// Limit requests to this provider independently from the primary MEGA workers.
+let previousDownload = Promise.resolve();
+export function downloadFallback(...args) {
+  const next = previousDownload.then(() => fetchEpisode(...args));
+  previousDownload = next.catch(() => {});
+  return next;
+}
+
+async function fetchEpisode(url, number, directory, deadline, minutes, tryMega) {
   const end = Math.min(deadline, Date.now() + minutes * 60000);
   return usePlayer(url, number, end, async (src, previousError) => {
     if (previousError) return tryMega(src, end, previousError);

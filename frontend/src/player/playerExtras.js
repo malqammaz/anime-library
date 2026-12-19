@@ -71,11 +71,54 @@ export function mountPlayerExtras({
     const custom = key ? readPreferences().segments[key] : null;
     return custom?.length ? custom : segments;
   }
+  const toggleSkip = $('auto-skip');
+  let automatic = window.localStorage?.getItem('skip-markers')==='yes';
+  function paintSkip(){
+    if (!toggleSkip) return;
+    toggleSkip.setAttribute('aria-pressed',String(automatic));
+    toggleSkip.textContent='تخطّي المقدمة والنهاية: '+(automatic?'تلقائي':'يدوي');
+  }
+  paintSkip();
+  if (toggleSkip) toggleSkip.onclick=()=>{
+    automatic=!automatic;
+    window.localStorage?.setItem('skip-markers',automatic?'yes':'no');
+    paintSkip();
+  };
+  const remote=$('remote-screen');
+  if(remote && video.remote?.prompt) {
+    video.remote.watchAvailability(available=>{remote.hidden=!available;}).catch(()=>{});
+    remote.onclick=async()=>{
+      try { await video.remote.prompt(); }
+      catch { remote.textContent='تعذّر الاتصال · حاول مجددًا'; }
+    };
+  }
+  let hold, previousSpeed;
+  function release(){
+    clearTimeout(hold);
+    if(previousSpeed!==undefined) {
+      video.playbackRate=previousSpeed;
+      previousSpeed=undefined;
+      lastTap=0;
+    }
+  }
+  video.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0 || video.paused) return;
+    release();
+    video.setPointerCapture?.(event.pointerId);
+    hold=setTimeout(()=>{previousSpeed=video.playbackRate; video.playbackRate=2;},450);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture','pause','emptied']) video.addEventListener(type,release);
+  window.addEventListener('blur',release);
   function renderSegments() {
     if (!skip) return;
     const active = ranges().find(
       (s) => video.currentTime >= s.start && video.currentTime < s.end && s.end <= video.duration,
     );
+    if (automatic && active && !video.paused && !video.seeking) {
+      skip.hidden=true;
+      seek(active.end);
+      return;
+    }
     skip.hidden = !active;
     if (active) {
       skip.textContent = active.kind === 'intro' ? 'تخطّي المقدمة' : 'تخطّي النهاية';

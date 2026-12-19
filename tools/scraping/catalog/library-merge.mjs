@@ -24,7 +24,7 @@ export function mergeCollected(library, collected) {
     const show = staged.anime.find(a => a.catalogId != null &&
       String(a.catalogId) === String(data.catalogId));
     // A removed entry or edited URL invalidates the in-flight collection.
-    if (!show || !data.originalUrl || show.source_urls?.yalanime !== data.originalUrl) continue;
+    if (!show || show.provider_options?.yalanime?.enabled === false || !data.originalUrl || show.source_urls?.yalanime !== data.originalUrl) continue;
     if (typeof show.title !== 'string' || !show.title.trim()) show.title = data.title;
     if (data.image) show.image = safeUrl(data.image);
     if (!Object.hasOwn(show, 'episodes')) show.episodes = [];

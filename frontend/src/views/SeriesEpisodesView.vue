@@ -4,7 +4,7 @@ import SearchToolbar from '../components/SearchToolbar.vue';
 import UiIcon from '../components/UiIcon.vue';
 import { EPISODES_PER_PAGE, pageCount as countPages, pageSlice } from '../utils/episodeRange.ts';
 import { showKey } from '../utils/preferences.js';
-import { episodeHref } from '../routing.js';
+import { animeHref, episodeHref } from '../routing.js';
 import { watchIdentity } from '../../../watch-history.js';
 import {
   episodeEntries,
@@ -16,12 +16,15 @@ import {
 const props = defineProps({
   anime: Object,
   animeIndex: Number,
+  catalog: Array,
   busy: Boolean,
   watchReady: Boolean,
   watched: Set,
   progressRecords: Object,
   preferences: Object,
 });
+const seasons = computed(()=> (props.catalog||[]).map((show,index)=>({show,index})).filter(({show})=>
+  props.anime.series && show.series===props.anime.series));
 const emit = defineEmits(['set-watched', 'favorite', 'preferences', 'restore']);
 const query = ref(''),
   order = ref(''),
@@ -88,6 +91,9 @@ const sorts = [
     </div>
     <div class="hero-content">
       <span class="hero-label">مسلسل أنمي</span>
+      <nav v-if="seasons.length>1" aria-label="المواسم">
+        <RouterLink v-for="{show,index} in seasons" :key="index" class="ui-button" data-tv :to="animeHref(show,index)">{{ show.title }}</RouterLink>
+      </nav>
       <h1 tabindex="-1" dir="auto">{{ anime.title }}</h1>
       <p>{{ watchedCount }} من {{ anime.episodes.length }} حلقة شوهدت</p>
       <progress

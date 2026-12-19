@@ -21,6 +21,11 @@ export function mountVideoPlayer() {
   }
   setTitle(params.get('title'));
   let currentProgressKey = params.get('progress');
+  let alternatives=[], recoveryTimer, attempts=0, resumeAt=0;
+  function choices(data) {
+    alternatives=[...new Set((data?.alternatives||[]).filter(url=>
+      /^https:\/\/[^/]+\/.*\.(?:mp4|webm|m4v|mov)(?:[?#].*)?$/i.test(url)))];
+  }
   let loadingVideo = true;
   let lastSaveAt = 0;
   let loadToken = 0;
@@ -152,6 +157,7 @@ export function mountVideoPlayer() {
   for (const event of ['playing', 'pause', 'ended', 'waiting', 'error'])
     video.addEventListener(event, showControls);
   $('play').onclick = () => {
+    if(video.error){attempts=0;recover();return;}
     if (!video.paused) video.pause();
     else
       video
@@ -186,6 +192,7 @@ export function mountVideoPlayer() {
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.parent) return;
     if (event.data?.type === 'player-configuration') {
+      choices(event.data);
       extras.configure(event.data);
       return;
     }
@@ -201,6 +208,7 @@ export function mountVideoPlayer() {
       $('status').textContent = '';
       $('play').focus();
       setTitle(event.data.title);
+      choices(event.data.configuration);
       extras.configure(event.data.configuration || {});
       savePosition();
       void loadVideo(event.data.asset, event.data.progress);
@@ -255,9 +263,39 @@ export function mountVideoPlayer() {
   ]) {
     video.addEventListener(event, update);
   }
-  video.addEventListener('error', () => {
-    $('status').textContent = 'تعذّر تشغيل هذه الحلقة في المتصفح.';
-  });
+  function recover() {
+    clearTimeout(recoveryTimer);
+    if (!video.src || !video.error) return;
+    if (window.navigator?.onLine===false) {
+      $('status').textContent='بانتظار عودة الإنترنت…';
+      return;
+    }
+    const token=loadToken;
+    const original=video.src;
+    alternatives=alternatives.filter(url=>url!==original);
+    if (attempts>=2 && !alternatives.length) {
+      $('status').textContent='تعذّر تشغيل الحلقة. اضغط تشغيل لإعادة المحاولة.';
+      return;
+    }
+    $('status').textContent='جارٍ استعادة التشغيل…';
+    recoveryTimer=setTimeout(()=>{
+      if(token!==loadToken || !video.error) return;
+      attempts++;
+      const next=attempts>=2 && alternatives.length ? alternatives.shift() : original;
+      loadingVideo=true;
+      video.addEventListener('loadedmetadata',()=>{
+        if(token!==loadToken) return;
+        if(resumeAt>0 && resumeAt<video.duration) video.currentTime=resumeAt;
+        loadingVideo=false;
+        $('status').textContent='';
+        video.play().catch(()=>{$('status').textContent='اضغط تشغيل';});
+      },{once:true});
+      video.src=next;
+    },attempts===0?1000:2500);
+  }
+  video.addEventListener('error',recover);
+  video.addEventListener('timeupdate',()=>{if(!loadingVideo && !video.error) resumeAt=video.currentTime;});
+  window.addEventListener('online',()=>{if(video.error){attempts=0;recover();}});
   controls.hidden = false;
   video.controls = false;
   update();
@@ -286,6 +324,8 @@ export function mountVideoPlayer() {
   });
 
   async function loadVideo(asset, key) {
+    clearTimeout(recoveryTimer);
+    attempts=0;
     const token = ++loadToken;
     loadingVideo = true;
     update();
@@ -300,6 +340,7 @@ export function mountVideoPlayer() {
     currentProgressKey = key;
     const saved = await progress.open(key);
     if (token !== loadToken) return;
+    resumeAt=saved||0;
     video.addEventListener(
       'loadedmetadata',
       () => {

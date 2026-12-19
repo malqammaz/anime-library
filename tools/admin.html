@@ -1,21 +1,92 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مصادر الأنمي</title>
-<style>
-body{max-width:38rem;margin:8vh auto;padding:1rem;background:#14161c;color:#eee;font:17px/1.7 system-ui}
-input,select,button{display:block;width:100%;box-sizing:border-box;margin:.4rem 0 1rem;padding:.7rem;border:1px solid #555;border-radius:.6rem;background:#222630;color:white;font:inherit}
-button{cursor:pointer;background:#ab193b}output{color:#ffcf91}
-</style>
-<h1>مصادر الأنمي</h1>
-<form>
-<label>الأنمي<select></select></label>
-<label id="title">عنوان الأنمي الجديد<input></label>
-<div></div>
-<p>اترك حقل المصدر فارغًا لإزالة رابطه مع الاحتفاظ بالحلقات.</p>
-<button disabled>حفظ المصادر</button>
-<output aria-live="polite"></output>
-</form>
-<script type="module" src="/admin.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>مصادر الأنمي</title>
+  <style>
+    body {
+      max-width: 38rem;
+      margin: 8vh auto;
+      padding: 1rem;
+      background: #14161c;
+      color: #eee;
+      font: 17px/1.7 system-ui;
+    }
+    input,
+    select,
+    button {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      margin: 0.4rem 0 1rem;
+      padding: 0.7rem;
+      border: 1px solid #555;
+      border-radius: 0.6rem;
+      background: #222630;
+      color: white;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      background: #ab193b;
+    }
+    output {
+      color: #ffcf91;
+    }
+    section {
+      padding: 1rem;
+      background: #1b1e28;
+      border-radius: 1rem;
+      margin: 1rem 0;
+    }
+    input[type='checkbox'] {
+      display: inline;
+      width: auto;
+      accent-color: #e13d61;
+    }
+    a {
+      color: #ffb0be;
+    }
+    pre {
+      white-space: pre-wrap;
+      font: inherit;
+    }
+  </style>
+  <h1>مصادر الأنمي</h1>
+  <section id="summary">جارٍ تحميل حالة المكتبة…</section>
+  <form>
+    <label
+      >الأنمي<select
+      ></select
+    ></label>
+    <label id="title">عنوان الأنمي الجديد<input /></label>
+    <div></div>
+    <p>اترك حقل المصدر فارغًا لإزالة رابطه مع الاحتفاظ بالحلقات.</p>
+    <button disabled>حفظ المصادر</button>
+    <output aria-live="polite"></output>
+  </form>
+  <section id="schedule" hidden>
+    <h2>المزامنة والمواسم</h2>
+    <label><input type="checkbox" id="enabled" /> المزامنة التلقائية</label>
+    <label
+      >الحالة<select id="state">
+        <option value="airing">مستمر</option>
+        <option value="completed">مكتمل</option>
+        <option value="paused">متوقف</option>
+      </select></label
+    >
+    <label>عدد الحلقات الإجمالي<input id="total" type="number" min="1" max="10000" /></label>
+    <label>موعد الحلقة القادمة بالتوقيت المحلي<input id="date" type="datetime-local" /></label>
+    <label>اسم السلسلة المشترك بين المواسم<input id="series" maxlength="100" /></label>
+    <div id="providers"></div>
+    <button id="save">حفظ إعدادات المزامنة</button>
+    <pre id="issues"></pre>
+    <button id="health">فحص اتصال المصادر المحفوظة</button>
+    <label
+      >رقم الحلقة، أو اتركه فارغًا لمزامنة الأنمي كاملًا<input type="number" min="1" id="number"
+    /></label>
+    <button id="run">تشغيل المزامنة المحلية</button>
+    <output id="feedback" aria-live="polite"></output>
+  </section>
+  <script type="module" src="/admin.js"></script>
 </html>

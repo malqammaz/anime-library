@@ -19,6 +19,8 @@ export interface Anime {
   catalogId?: string;
   title: string;
   image: string | null;
+  series?: string;
+  next_episode_at?: string | null;
   source_urls: Record<string, string | null>;
   episodes: Episode[];
 }

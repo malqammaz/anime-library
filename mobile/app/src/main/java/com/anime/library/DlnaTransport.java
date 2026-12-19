@@ -13,9 +13,15 @@ public final class DlnaTransport {
     public static void play(URI control, String service, URI media) throws IOException {
         if (!"https".equalsIgnoreCase(media.getScheme()) || media.getHost() == null
                 || media.getUserInfo() != null) throw new IOException("HTTPS media required");
+        String lower=media.getPath().toLowerCase(java.util.Locale.ROOT);
+        String mime=lower.endsWith(".mkv")?"video/x-matroska":lower.endsWith(".webm")?"video/webm":lower.endsWith(".avi")?"video/x-msvideo":lower.endsWith(".mov")?"video/quicktime":"video/mp4";
+        String metadata="<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
+            +"<item id=\"1\" parentID=\"0\" restricted=\"1\"><dc:title>Anime Library</dc:title>"
+            +"<upnp:class>object.item.videoItem</upnp:class><res protocolInfo=\"http-get:*:"+mime+":*\">"
+            +escape(media.toASCIIString())+"</res></item></DIDL-Lite>";
         command(control, service, "SetAVTransportURI",
             "<InstanceID>0</InstanceID><CurrentURI>" + escape(media.toASCIIString())
-            + "</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>");
+            + "</CurrentURI><CurrentURIMetaData>"+escape(metadata)+"</CurrentURIMetaData>");
         command(control, service, "Play", "<InstanceID>0</InstanceID><Speed>1</Speed>");
     }
 
@@ -48,7 +54,19 @@ public final class DlnaTransport {
             BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
             String status = reader.readLine();
             if (status == null || !status.matches("HTTP/1\\.[01] 2[0-9]{2}( .*)?"))
-                throw new IOException("Renderer rejected " + action);
+            {
+                StringBuilder fault=new StringBuilder();
+                try {
+                    char[] buffer=new char[1024]; int n;
+                    while(fault.length()<16384 && (n=reader.read(buffer))!=-1) fault.append(buffer,0,n);
+                } catch(SocketTimeoutException ignored) {}
+                StringBuilder details=new StringBuilder();
+                for(String tag:new String[]{"errorCode","errorDescription","faultstring"}){
+                    java.util.regex.Matcher m=java.util.regex.Pattern.compile("<(?:[\\w.-]+:)?"+tag+"(?:\\s[^>]*)?>([^<]{1,300})</").matcher(fault);
+                    if(m.find()) details.append(" ").append(tag).append(": ").append(m.group(1));
+                }
+                throw new IOException("Renderer rejected "+action+" ("+status+")"+details);
+            }
         }
     }
     private DlnaTransport() {}

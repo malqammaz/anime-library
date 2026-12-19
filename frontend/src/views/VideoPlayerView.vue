@@ -214,7 +214,9 @@ onMounted(mountVideoPlayer);
           </svg><span>إعادة من البداية</span>
         </button>
 
-              <button
+        <button id="auto-skip" type="button" class="menu-action">تخطّي المقدمة والنهاية تلقائيًا</button>
+        <button id="remote-screen" type="button" class="menu-action" hidden>تشغيل على شاشة متوافقة</button>
+        <button
           id="pip"
           class="menu-action"
           type="button"
@@ -701,6 +703,7 @@ input:focus-visible {
 .player-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; padding: 0.35rem 0; min-height: 44px; }
 #player-settings-panel #volume { flex: 0 1 50%; width: 50%; min-height: 44px; }
 #player-settings-panel #speed { min-width: 60px; min-height: 44px; }
+.menu-action[hidden] { display:none }
 .menu-action { width: 100%; display: flex; gap: 0.6rem; align-items: center; text-align: start; margin-block: 0.3rem; min-height: 44px; }
 .menu-action svg { width: 23px; height: 23px; flex: none; }
 #player-settings[aria-expanded='true'] { color: var(--focus); background: var(--raised); }

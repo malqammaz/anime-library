@@ -152,7 +152,7 @@ export async function saveMp4(src, directory, end, request = openVideo) {
 }
 
 // Stage new numbers in memory. Never create catalog rows for unavailable files.
-export async function discoverFallback(library, deadline, list = listEpisodes, log = console.log) {
+export async function discoverFallback(library, deadline, list = listEpisodes, log = console.log, issues = []) {
   const index = new Map();
   const queue = [...library.anime];
   async function worker() {
@@ -162,7 +162,7 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
       const key = show.catalogId;
       try {
         const episodes = await list(show, deadline);
-        if (!episodes.size) continue;
+        if (!episodes.size) throw Error('No episodes');
         index.set(key, episodes);
         const present = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
         for (const number of episodes.keys()) {
@@ -170,6 +170,7 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
         }
       } catch (error) {
         const reason = error.message === 'Missing catalog heading' ? error.message : /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;
+        issues.push({catalogId:key,title:show.title,error:'Anime Slayer: '+reason});
         log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' ') + ': ' + reason);
       }
     }

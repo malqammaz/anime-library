@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import LibraryOverview from '../components/LibraryOverview.vue';
 import SearchToolbar from '../components/SearchToolbar.vue';
 import EpisodeShelf from '../components/EpisodeShelf.vue';
 import UiIcon from '../components/UiIcon.vue';
@@ -30,7 +31,7 @@ const continueWatching = computed(() =>
     rows.value.filter((row) => !props.preferences.dismissed.includes(showKey(row.show))),
   ),
 );
-const latest = computed(() => latestGroups(rows.value));
+const latest = computed(() => latestGroups(rows.value.map(row=>({...row,entries:row.entries.filter(e=>!e.watched)}))));
 const posters = computed(() => {
   const term = query.value.trim().toLowerCase();
   const result = rows.value.filter(
@@ -67,7 +68,8 @@ const sorts = [
       dismissible
       @dismiss="emit('dismiss', showKey($event))"
     />
-    <EpisodeShelf label="أحدث الحلقات" :entries="latest" />
+    <LibraryOverview :rows="rows" />
+    <EpisodeShelf label="حلقات جديدة لم تشاهدها"  :entries="latest" />
   </template>
   <section class="stream-section">
     <div class="section-head">

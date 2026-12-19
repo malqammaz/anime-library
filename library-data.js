@@ -40,6 +40,8 @@ function normalizeAnime(anime, index) {
   return {
     ...(anime.catalogId != null && {catalogId: String(anime.catalogId)}),
     title: String(anime.title || anime.name || `أنمي ${index + 1}`),
+    series: String(anime.series || ''),
+    next_episode_at: anime.status === 'completed' || anime.status === 'paused' ? null : anime.next_episode_at || null,
     source_urls: Object.fromEntries(Object.entries(anime.source_urls ?? {}).map(
       ([provider, url]) => [provider, safeUrl(url)]
     )),

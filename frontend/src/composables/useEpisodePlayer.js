@@ -38,6 +38,7 @@ export function useEpisodePlayer({ anime, episode, route, busy, watched, syncHis
   function configuration(show, item, index) {
     return {
       key: progressKey(show, item, episodeKey),
+      alternatives: item.links.filter(l=>l.type==='media' || assetOf(l)).map(l=>l.url),
       segments: item.segments || [],
       thumbnails: item.timelineThumbnails || [],
       episodes: show.episodes.map((e, position) => ({

@@ -1,6 +1,7 @@
 import {readFile, writeFile, appendFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {source as configuredUrl} from './sources/providers.mjs';
+import {due, retry, health} from './plan.mjs';
 import {readSettings} from './sync-settings.mjs';
 import {DOMParser} from 'linkedom';
 import {mergeCollected, pageKey} from './catalog/library-merge.mjs';
@@ -46,7 +47,7 @@ export async function fetchPage(raw, options = {}) {
   throw new Error('Too many redirects');
 }
 
-export async function collectShow(show, {source, deadline, fetchHtml = fetchPage, uploaded}) {
+export async function collectShow(show, {source, deadline, fetchHtml = fetchPage, uploaded, only, force}) {
   const pageUrl = allowedPage(configuredUrl(show, 'yalanime'));
   let response = await fetchHtml(pageUrl.href, {signal: AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - Date.now())))});
   if (!response.ok) throw new Error(`Anime page HTTP ${response.status}`);
@@ -59,8 +60,12 @@ export async function collectShow(show, {source, deadline, fetchHtml = fetchPage
   const bounded = source.replace(deadlineMarker, 'const deadline = Math.min(runDeadline, Date.now() + 10 * 60 * 1000);');
   const invoke = new AsyncFunction('document', 'location', 'DOMParser', 'fetch', 'runDeadline', 'isUploaded', bounded);
   const key = pageKey(pageUrl.href);
-  const isUploaded = number => number != null && uploaded?.has(episodeAssetKey(key, number));
+  const known = new Set(show.episodes?.filter(e=>e.links?.length && !e.blockedMirrorSource)
+    .map(e=>Number(e.number)));
+  const isUploaded = number => only ? Number(number) !== only :
+    !force && (uploaded?.has(episodeAssetKey(key, number)) || known.has(Number(number)));
   const result = await invoke(doc, base, DOMParser, fetchHtml, deadline, isUploaded);
+  if (only) result.episodes = result.episodes?.filter(e=>Number(e.number)===only);
   if (result.error || !result.episodes?.length) throw new Error(result.error || 'No episodes discovered');
   const title = typeof show.title === 'string' && show.title.trim() ? show.title : result.title;
   if (!title) throw new Error('The anime page has no title');
@@ -92,6 +97,7 @@ export async function main() {
   const token = process.env.GITHUB_TOKEN;
   const database = dryRun ? createCatalogDatabase() : workflowDatabase();
   const {document: library} = await loadWorkflowCatalog(database);
+  if (library.anime.some(show=>!Object.hasOwn(show,'source_urls'))) throw Error('Migrate source_urls before syncing');
   const source = await readFile(new URL('./sources/yalanime-collector.js', import.meta.url), 'utf8');
   const started = Date.now();
   const deadline = started + settings.collectionMinutes * 60_000;
@@ -106,34 +112,51 @@ export async function main() {
       console.warn(`Could not check GitHub uploads before collection: ${error.message}`);
     }
   }
+  const target = process.env.SYNC_ANIME_ID;
+  const only = Number(process.env.SYNC_EPISODE || 0);
+  if (only && !target) throw Error('Episode requires a catalog ID');
+  const eligible = library.anime.filter(show => due(show, started, target))
+    .sort((a,b)=>(Date.parse(a.last_synced_at)||0)-(Date.parse(b.last_synced_at)||0)).slice(0,limit);
+  const ids = new Set(eligible.map(show=>show.catalogId));
   const queue = [];
-  for (const show of library.anime) {
+  for (const show of eligible) {
     if (!Object.hasOwn(show, 'source_urls')) throw new Error('Install multiple-source-urls.sql before syncing');
     if (configuredUrl(show, 'yalanime', console.log)) queue.push(show);
     else skipped.push({title: show.title, reason: 'No valid Yalanime URL'});
     if (!storage) console.log('[anime_slayer] #' + show.catalogId + ' skipped: mirror disabled');
   }
-  for (const [index, show] of queue.slice(0, limit).entries()) {
-    if (Date.now() >= deadline - 30000) {
-      failures.push({error: 'Run time limit reached; some anime remain unprocessed'});
-      break;
-    }
-    console.log(`Collecting ${index + 1}/${Math.min(queue.length, limit)}: ${show.title || 'URL-only entry'}`);
-    try {
-      const result = await collectShow(show, {source, deadline, uploaded});
-      collected.push(result);
-      const errors = result.episodes.filter(e => !e.alreadyUploaded && (e.error || !e.links?.length)).length;
-      const reused = result.episodes.filter(e => e.alreadyUploaded).length;
-      console.log(`Episodes: ${result.processed}, skipped ${reused} already on GitHub, ${errors} incomplete`);
-      if (result.truncated || errors) failures.push({title: result.title, error: 'Partial extraction; existing data retained'});
-      for (const error of result.paginationErrors || []) failures.push({title: result.title, error});
-    } catch (error) {
-      failures.push({title: show.title || '', provider: "yalanime", error: String(error.message)});
-      console.error(`Anime ${index + 1} failed: ${error.message}`);
+  const saved = {addedEpisodes:0, updatedEpisodes:0, unchanged:true};
+  let cursor = 0;
+  async function worker() {
+    while (cursor < queue.length && Date.now() < deadline - 30000) {
+      const show = queue[cursor++];
+      let result, issue;
+      try {
+        result = await retry(()=>collectShow(show, {source, deadline, uploaded, only,
+          force: Boolean(target || settings.retryBlocked)}), deadline);
+        collected.push(result);
+        if (result.truncated || result.paginationErrors?.length ||
+          result.episodes.some(e=>!e.alreadyUploaded && (e.error || !e.links?.length))) issue='Partial extraction';
+      } catch (error) {
+        issue = error.message.match(/HTTP [0-9]{3}/)?.[0] || 'Collection failed';
+        console.warn('Collection failed for #' + show.catalogId, issue);
+      }
+      if (issue) failures.push({title:show.title,error:issue});
+      if (!dryRun) {
+        const checkpoint = await saveCollected(result ? [result] : [], database, latest=>{
+          const row=latest.anime.find(a=>a.catalogId===show.catalogId);
+          if (row && configuredUrl(row,'yalanime')===configuredUrl(show,'yalanime')) health(row,issue);
+        });
+        saved.addedEpisodes += checkpoint.addedEpisodes;
+        saved.updatedEpisodes += checkpoint.updatedEpisodes;
+        saved.unchanged &&= checkpoint.unchanged;
+      }
     }
   }
+  await Promise.all([worker(),worker()]);
+  if (cursor < queue.length) failures.push({error:'Time limit reached; saved completed series'});
   const merged = mergeCollected(library, collected);
-  const saved = dryRun ? {dryRun: true, ...merged.counts} : await saveCollected(collected, database);
+  if (dryRun) Object.assign(saved, merged.counts);
   await summary([
     '## Catalog',
     dryRun ? 'Dry run' : saved.unchanged ? 'Checked; no catalog changes' : 'Catalog saved',
@@ -149,7 +172,9 @@ export async function main() {
       const {discoverFallback, downloadFallback} = await import('./sources/anime-slayer.mjs');
       const deadline = started + 170 * 60_000;
       const staged = structuredClone(merged.library);
-      const index = await discoverFallback(staged, Math.min(deadline, Date.now() + 5 * 60_000));
+      staged.anime = staged.anime.filter(a=>ids.has(a.catalogId));
+      if (only) settings.only = only;
+      const index = await discoverFallback(staged, Math.min(deadline, Date.now() + 5 * 60_000), undefined, console.log, mirrorIssues);
       videos = await prepareVideos(staged, {
         fallback: {index, download: downloadFallback},
         storage, assets, settings, deadline, failures: mirrorIssues,
@@ -158,9 +183,16 @@ export async function main() {
       mirrorIssues.push({error: error.message});
     }
     if (videos) {
-      // Re-read before writing links and blocked fingerprints. Prune only after this write succeeds.
-      await saveCollected([], database, videos.apply);
-      // Retain release assets even when a provider is disabled.
+      await saveCollected([], database, current=>{
+        videos.apply(current);
+        for (const row of current.anime) {
+          if(!ids.has(row.catalogId)) continue;
+          const issue=mirrorIssues.find(i=>i.catalogId===row.catalogId);
+          if(issue) health(row,issue.episode==null?'Source unavailable':'Video check failed: '+issue.episode);
+          else if (!configuredUrl(row,'yalanime') && configuredUrl(row,'anime_slayer')) health(row,null);
+        }
+      });
+
     }
     await summary(['## Video mirror', `Links: ${videos?.linkedCount ?? 0} · Issues: ${mirrorIssues.length}`, ...issueLines(mirrorIssues)]);
     if (mirrorIssues.length) console.warn(`::warning::Video mirror reported ${mirrorIssues.length} issues. See the job summary.`);
@@ -168,7 +200,7 @@ export async function main() {
   const report = {saved, extracted: collected.length, videoLinks: videos?.linkedCount, failures, skipped, mirrorIssues};
   await writeFile('sync-report.json', JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
-  if (failures.length) process.exitCode = 1;
+  if (failures.length || (target && mirrorIssues.length)) process.exitCode = 1;
 }
 
 function issueLines(issues) {

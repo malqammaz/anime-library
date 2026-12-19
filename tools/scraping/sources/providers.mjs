@@ -8,6 +8,10 @@ export const providers = {
 export function source(show, name, log) {
   const raw = show?.source_urls?.[name];
   const report = message => log?.('[' + name + '] #' + show?.catalogId + ' ' + message);
+  if (show?.provider_options?.[name]?.enabled === false) {
+    report('skipped: disabled');
+    return null;
+  }
   if (raw == null || (typeof raw === 'string' && !raw.trim())) {
     report('skipped: URL missing or empty');
     return null;

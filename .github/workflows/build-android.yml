@@ -5,6 +5,7 @@ on:
     branches: [main, android-webview]
     paths:
       - 'mobile/**'
+      - 'frontend/src/views/VideoPlayerView.vue'
       - '.github/workflows/build-android.yml'
 permissions:
   contents: write
@@ -46,3 +47,5 @@ jobs:
           echo '### Android test APK' >> "$GITHUB_STEP_SUMMARY"
           echo 'Debug signed; not a production release. Available in workflow artifacts.' >> "$GITHUB_STEP_SUMMARY"
           sha256sum anime-library.apk >> "$GITHUB_STEP_SUMMARY"
+
+# Trigger Android CI for player integration changes.

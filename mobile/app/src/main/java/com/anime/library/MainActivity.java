@@ -4,8 +4,70 @@ import android.os.Bundle;
 import android.webkit.*;
 import android.net.Uri;
 import android.content.Intent;
+import android.app.AlertDialog;
+import android.widget.Toast;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.net.URI;
+import java.util.*;
+import java.util.concurrent.*;
 public class MainActivity extends Activity {
  private WebView web;
+ private final ExecutorService worker = Executors.newSingleThreadExecutor();
+ private boolean busy;
+ private void notifyUser(String message) {
+  Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+ }
+ private void cast(String value) {
+  if(busy || value==null || value.length()>8192) return;
+  final URI media;
+  try {
+   media=new URI(value);
+   if(!"https".equals(media.getScheme()) || media.getHost()==null || media.getUserInfo()!=null) throw new Exception();
+  } catch(Exception e) { notifyUser("رابط الفيديو غير مدعوم"); return; }
+  busy=true;
+  notifyUser("جارٍ البحث عن الشاشات");
+  worker.execute(()->{
+   List<DlnaRenderer> devices=new ArrayList<>();
+   try {
+    for(String location:DlnaDiscovery.discover()){
+     if(devices.size()>=12) break;
+     try { devices.add(DlnaRenderer.resolve(location)); } catch(Exception ignored){}
+    }
+   } catch(Exception ignored){}
+   runOnUiThread(()->{
+    if(isFinishing() || isDestroyed()) return;
+    busy=false;
+    if(devices.isEmpty()){notifyUser("لم يتم العثور على شاشة DLNA");return;}
+    String[] names=new String[devices.size()];
+    for(int i=0;i<names.length;i++) names[i]=devices.get(i).name;
+    new AlertDialog.Builder(this).setTitle("اختر التلفاز").setItems(names,(dialog,index)->{
+     if(busy)return;
+     busy=true;
+     worker.execute(()->{
+      boolean ok=false;
+      try {
+       for(java.net.InetAddress address:java.net.InetAddress.getAllByName(media.getHost())){
+        if(address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress() || address.isMulticastAddress()) throw new Exception();
+       }
+       DlnaRenderer d=devices.get(index);
+       DlnaTransport.play(d.control,d.service,media);
+       ok=true;
+      } catch(Exception ignored){}
+      final boolean success=ok;
+      runOnUiThread(()->{
+       busy=false;
+       if(isFinishing() || isDestroyed())return;
+       notifyUser(success?"تم إرسال الفيديو إلى التلفاز":"تعذر تشغيل الفيديو على التلفاز");
+       if(success && web.getUrl()!=null && trusted(Uri.parse(web.getUrl())))
+        web.evaluateJavascript("document.querySelector('video')?.pause()",null);
+      });
+     });
+    }).setNegativeButton("إلغاء",null).show();
+   });
+  });
+ }
+ @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
  private boolean trusted(Uri u) { return "https".equals(u.getScheme()) && "malqammaz.github.io".equals(u.getHost()) && u.getPath()!=null && u.getPath().startsWith("/anime-library/"); }
  @Override public void onCreate(Bundle b) {
   super.onCreate(b);
@@ -39,6 +101,13 @@ public class MainActivity extends Activity {
     return true;
    }
   });
+  if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
+   WebViewCompat.addWebMessageListener(web,"AnimeCast",Collections.singleton("https://malqammaz.github.io"),
+    (view,message,origin,isMainFrame,reply)->{
+     if(isMainFrame && "https".equals(origin.getScheme()) && "malqammaz.github.io".equals(origin.getHost())
+       && view.getUrl()!=null && trusted(Uri.parse(view.getUrl()))) cast(message.getData());
+    });
+  }
   web.loadUrl("https://malqammaz.github.io/anime-library/");
  }
  @Override public void onBackPressed(){ if(web.canGoBack()) web.goBack(); else super.onBackPressed(); }

@@ -21,6 +21,27 @@ const aliases = new Map([
   ['aoashi season 2', 'Ao Ashi Season 2'],
   ['the exiled heavy knight knows how to game the system', 'Tsuihou sareta Tensei Juukishi wa Game Chishiki de Musou suru'],
 ]);
+// Verified catalog pages. Still check the displayed title and release year on every run.
+const knownPages = new Map([
+  ['a certain dark item', '/e/Toaru-Anbu-no-Item'],
+  ['aoashi season 2', '/e/Ao-Ashi-Season-2'],
+  ['black clover season 2', '/e/Black-Clover-2nd-Season'],
+  ['fullmetal alchemist', '/e/Fullmetal-Alchemist'],
+  ['fullmetal alchemist: brotherhood', '/e/Fullmetal-Alchemist-x4-Brotherhood'],
+  ['horror collector', '/e/Kyoufu-Collector'],
+  ['log horizon', '/e/Log-Horizon'],
+  ['overgeared', '/e/Tempalx3-Item-no-Chikara'],
+  ['psyren', '/e/Psyren'],
+  ['rakudai kenja no gakuin musou', '/e/Rakudai-Kenja-no-Gakuin-Musoux3-Nidome-no-Tenseix2-Sx4Rank-Cheat-Majutsushi-Boukenroku'],
+  ['reincarnated as a sword', '/e/Tensei-shitara-Ken-Deshita'],
+  ['reincarnated as a sword season 2', '/e/Tensei-shitara-Ken-deshita-2'],
+  ['sparks of tomorrow', '/e/Nijusseiki-Denki-Mokurokux3-Eureka-Evrika'],
+  ['summer time rendering', '/e/Summertime-Render'],
+  ['the exiled heavy knight knows how to game the system', '/e/Tsuihou-sareta-Tensei-Juukishi-wa-Game-Chishiki-de-Musou-suru'],
+  ['the vermilion mask', '/e/Shuiro-no-Kamen'],
+  ['tokyo revengers: santen sensou hen', '/e/Tokyo-Revengersx3-Santen-Sensoux4hen'],
+  ['yomi no tsugai', '/e/Yomi-no-Tsugai'],
+]);
 const normalize = text => String(text).toLowerCase().replace(/(\d+)(?:nd|rd|th|st) season/g, 'season $1')
   .replace(/[^\p{L}\p{N}]+/gu, '');
 const timeout = (deadline, max) => {
@@ -43,15 +64,20 @@ export async function listEpisodes(show, deadline, request = fetch) {
       await wait(1500);
     }
   };
-  const data = await (await get('/api/search.php?q=' + encodeURIComponent(query))).json();
-  const matches = (Array.isArray(data) ? data : data.results ?? data.data ?? []).filter(row =>
-    normalize(row.title) === normalize(title) && String(row.season) === year && row.type === 'مسلسل');
-  if (matches.length !== 1) return new Map();
-  const slug = /^\/title\/(?:id\/)?([\w-]+)$/.exec(matches[0].href)?.[1];
-  if (!slug) return new Map();
-  const path = '/e/' + slug;
+  let path = knownPages.get(show.title.toLowerCase());
+  if (!path) {
+    const response = await get('/api/search.php?q=' + encodeURIComponent(query));
+    const data = JSON.parse((await response.text()).trim());
+    const matches = (Array.isArray(data) ? data : data.results ?? data.data ?? []).filter(row =>
+      normalize(row.title) === normalize(title) && String(row.season) === year && row.type === 'مسلسل');
+    if (matches.length !== 1) return new Map();
+    const slug = /^\/title\/(?:id\/)?([\w-]+)$/.exec(matches[0].href)?.[1];
+    if (!slug) return new Map();
+    path = '/e/' + slug;
+  }
   const html = await (await get(path)).text();
   const heading = html.match(/<title>(.*?) - Anime Slayer/i)?.[1];
+  if (!heading) throw new Error('Missing catalog heading');
   if (normalize(heading?.replaceAll('&quot;', '"')) !== normalize(title) || html.match(/const mwsem\s*=\s*"(\d+)"/)?.[1] !== year) return new Map();
   const list = html.match(/const episodesData\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ?? '';
   const episodes = new Map();
@@ -173,7 +199,7 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
           if (!present.has(number)) show.episodes.push({number, links: [], fallbackOnly: true});
         }
       } catch (error) {
-        const reason = /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;
+        const reason = error.message === 'Missing catalog heading' ? error.message : /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;
         log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' ') + ': ' + reason);
       }
     }

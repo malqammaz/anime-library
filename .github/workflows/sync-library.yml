@@ -1,9 +1,6 @@
 name: Sync anime library
 
 on:
-  push:
-    branches: [main]
-    paths: ["tools/anime-slayer.mjs"]
   schedule:
     # 03:17 and 15:17 in Jordan (UTC+3).
     - cron: '17 0,12 * * *'

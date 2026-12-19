@@ -19,14 +19,17 @@ public class MainActivity extends Activity {
   Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  }
  private void cast(String value) {
-  if(busy || value==null || value.length()>8192) return;
+  if(busy){notifyUser("البحث جارٍ بالفعل");return;}
+  if(value==null || value.length()>8192){notifyUser("رابط الفيديو غير صالح");return;}
   final URI media;
   try {
    media=new URI(value);
    if(!"https".equals(media.getScheme()) || media.getHost()==null || media.getUserInfo()!=null) throw new Exception();
   } catch(Exception e) { notifyUser("رابط الفيديو غير مدعوم"); return; }
   busy=true;
-  notifyUser("جارٍ البحث عن الشاشات");
+  AlertDialog searching=new AlertDialog.Builder(this).setTitle("البث إلى التلفاز")
+    .setMessage("جارٍ البحث عن شاشات DLNA على الشبكة المحلية…").setCancelable(false).create();
+  searching.show();
   worker.execute(()->{
    List<DlnaRenderer> devices=new ArrayList<>();
    try {
@@ -38,7 +41,8 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{
     if(isFinishing() || isDestroyed()) return;
     busy=false;
-    if(devices.isEmpty()){notifyUser("لم يتم العثور على شاشة DLNA");return;}
+    searching.dismiss();
+    if(devices.isEmpty()){new AlertDialog.Builder(this).setTitle("لم يتم العثور على شاشة").setMessage("تأكد من اتصال الهاتف والتلفاز بالشبكة نفسها وتفعيل DLNA على التلفاز.").setPositiveButton("حسنًا",null).show();return;}
     String[] names=new String[devices.size()];
     for(int i=0;i<names.length;i++) names[i]=devices.get(i).name;
     new AlertDialog.Builder(this).setTitle("اختر التلفاز").setItems(names,(dialog,index)->{
@@ -105,7 +109,10 @@ public class MainActivity extends Activity {
    WebViewCompat.addWebMessageListener(web,"AnimeCast",Collections.singleton("https://malqammaz.github.io"),
     (view,message,origin,isMainFrame,reply)->{
      if(isMainFrame && "https".equals(origin.getScheme()) && "malqammaz.github.io".equals(origin.getHost())
-       && view.getUrl()!=null && trusted(Uri.parse(view.getUrl()))) cast(message.getData());
+       && view.getUrl()!=null && trusted(Uri.parse(view.getUrl()))) {
+       reply.postMessage("received");
+       cast(message.getData());
+     }
     });
   }
   web.loadUrl("https://malqammaz.github.io/anime-library/");

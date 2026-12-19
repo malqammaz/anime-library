@@ -24,6 +24,10 @@ public class MainActivity extends Activity {
  private String detail(Exception e) { return e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage()).replaceAll("https?://\\S+", "[URL]"); }
  private void cast(String value) {
   if(busy){notifyUser("البحث جارٍ بالفعل");return;}
+  new AlertDialog.Builder(this).setTitle("طريقة البث").setItems(new String[]{"فتح الرابط في متصفح LG (تجريبي)","DLNA"},(d,i)->cast(value,i==0)).setNegativeButton("إلغاء",null).show();
+ }
+ private void cast(String value, boolean lgBrowser) {
+  if(busy){notifyUser("البحث جارٍ بالفعل");return;}
   if(value==null || value.length()>8192){error("رابط الفيديو غير صالح");return;}
   final URI media;
   try {
@@ -65,7 +69,8 @@ public class MainActivity extends Activity {
         if(address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress() || address.isMulticastAddress()) throw new Exception();
        }
        DlnaRenderer d=devices.get(index);
-       DlnaTransport.play(d.control,d.service,media);
+       if(lgBrowser) LgBrowser.open(d.control.getHost(),media);
+       else DlnaTransport.play(d.control,d.service,media);
        ok=true;
       } catch(Exception e){failure=detail(e);}
       final String reason=failure;

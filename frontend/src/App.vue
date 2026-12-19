@@ -27,6 +27,32 @@ const currentRoute = useRoute();
 const focusedLinks = new Map();
 const siteIcon = import.meta.env.BASE_URL + 'site-icon.svg';
 const heading = ref(null);
+const installPrompt = ref(null);
+const installed = ref(window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
+const iosInstall = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const showInstallHelp = ref(false);
+function captureInstall(event) {
+  event.preventDefault();
+  installPrompt.value = event;
+}
+function markInstalled() {
+  installed.value = true;
+  installPrompt.value = null;
+  showInstallHelp.value = false;
+}
+window.addEventListener('beforeinstallprompt', captureInstall);
+window.addEventListener('appinstalled', markInstalled);
+async function installApp() {
+  const prompt = installPrompt.value;
+  if (!prompt) { showInstallHelp.value = true; return; }
+  try {
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice.outcome === 'accepted') markInstalled();
+  } catch {
+    showInstallHelp.value = true;
+  } finally { installPrompt.value = null; }
+}
 const route = computed(() => parseLibraryRoute('#' + currentRoute.path.slice(1), library.value));
 const anime = computed(() => library.value.anime[route.value.ai]);
 const episode = computed(() => anime.value?.episodes[route.value.ei]);
@@ -108,6 +134,8 @@ onMounted(async () => {
   await loadCatalog();
 });
 onUnmounted(() => {
+  window.removeEventListener('beforeinstallprompt', captureInstall);
+  window.removeEventListener('appinstalled', markInstalled);
   window.removeEventListener('message', handlePlayerMessage);
   window.removeEventListener('focus', onFocus);
   window.removeEventListener('online', reconnect);
@@ -126,8 +154,10 @@ onUnmounted(() => {
         ><RouterLink to="/settings" class="header-home" data-tv
           ><UiIcon name="settings" />الإعدادات</RouterLink
         >
+        <button v-if="!installed && (installPrompt || iosInstall)" type="button" class="ui-button install-app" @click="installApp" data-tv><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>تثبيت التطبيق</button>
       </nav>
     </header>
+    <div v-if="showInstallHelp && !installed" class="notice" role="status">لتثبيت التطبيق، افتح قائمة المتصفح واختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية. <button type="button" class="ui-button" @click="showInstallHelp = false">إغلاق</button></div>
     <main id="main" tabindex="-1">
       <nav v-if="!home" class="stream-crumbs" aria-label="مسار التنقل">
         <ol>
@@ -249,6 +279,9 @@ onUnmounted(() => {
   </div>
 </template>
 <style scoped>
+.install-app { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .8rem; padding-inline: .55rem; }
+@media (max-width: 420px) { .stream-header { flex-wrap: wrap; } .stream-header nav { flex-wrap: wrap; } }
+
 .inline-player {
   display: block;
   width: 100%;

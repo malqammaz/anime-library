@@ -1,4 +1,4 @@
-import {createCatalogDatabase} from '../catalog-database.js';
+import {createCatalogDatabase} from '../../../catalog-database.js';
 
 export function workflowDatabase() {
   const apiKey = process.env.SUPABASE_CATALOG_SECRET;

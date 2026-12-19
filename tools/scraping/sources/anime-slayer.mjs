@@ -4,7 +4,7 @@ import {get as httpsGet} from 'node:https';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
-import {pageKey, numberOf} from './library-merge.mjs';
+import {pageKey, numberOf} from '../catalog/library-merge.mjs';
 
 const site = 'https://animeslayer.to';
 const aliases = new Map([

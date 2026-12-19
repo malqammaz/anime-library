@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {DOMParser} from 'linkedom';
-const source = await readFile(new URL('./yalanime-collector.js',import.meta.url),'utf8');
+const source = await readFile(new URL('../sources/yalanime-collector.js',import.meta.url),'utf8');
 const invoke = new (Object.getPrototypeOf(async function(){}).constructor)('document','location','DOMParser','fetch','isUploaded',source);
 const base = new URL('https://yalanime.com/anime/fixture/');
 const cards = (first,last) => Array.from({length:last-first+1},(_,i)=>{const n=first+i;return '<div class="show-info__ep" data-ep="'+n+'"><a href="/fixture-episode-'+n+'/">الحلقة '+n+'</a><a href="/watch/?id='+n+'">مشاهدة</a></div>';}).join('');

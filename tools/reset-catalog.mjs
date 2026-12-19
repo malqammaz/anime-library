@@ -1,4 +1,4 @@
-import {workflowDatabase} from './catalog-database.mjs';
+import {workflowDatabase} from './scraping/catalog/catalog-database.mjs';
 
 const {CATALOG_OPERATION: operation, CATALOG_CONFIRMATION: confirmation} = process.env;
 if (!['reset', 'restore'].includes(operation) || confirmation !== operation.toUpperCase() + ' CATALOG') {

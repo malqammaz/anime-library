@@ -7,9 +7,9 @@ import {join} from 'node:path';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {promisify} from 'node:util';
-import {numberOf, pageKey} from './library-merge.mjs';
+import {numberOf, pageKey} from '../catalog/library-merge.mjs';
 
-import {readSettings} from './sync-settings.mjs';
+import {readSettings} from '../sync-settings.mjs';
 
 const exec = promisify(execFile);
 const tag = 'episode-videos';

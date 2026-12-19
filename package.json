@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "node tools/sync-library.mjs"
+    "sync": "node tools/scraping/sync-library.mjs"
   },
   "engines": {
     "node": ">=22"

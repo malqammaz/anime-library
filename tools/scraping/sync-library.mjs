@@ -2,10 +2,10 @@ import {readFile, writeFile, appendFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {readSettings} from './sync-settings.mjs';
 import {DOMParser} from 'linkedom';
-import {mergeCollected, pageKey} from './library-merge.mjs';
-import {episodeAssetKey, prepareVideos, releaseStorage, uploadedVideos} from './video-mirror.mjs';
-import {loadWorkflowCatalog, workflowDatabase} from './catalog-database.mjs';
-import {createCatalogDatabase} from '../catalog-database.js';
+import {mergeCollected, pageKey} from './catalog/library-merge.mjs';
+import {episodeAssetKey, prepareVideos, releaseStorage, uploadedVideos} from './mirror/video-mirror.mjs';
+import {loadWorkflowCatalog, workflowDatabase} from './catalog/catalog-database.mjs';
+import {createCatalogDatabase} from '../../catalog-database.js';
 
 const SITE = 'https://yalanime.com';
 const REPOSITORY = 'malqammaz/anime-library';
@@ -98,7 +98,7 @@ export async function main() {
   const token = process.env.GITHUB_TOKEN;
   const database = dryRun ? createCatalogDatabase() : workflowDatabase();
   const {document: library} = await loadWorkflowCatalog(database);
-  const source = await readFile(new URL('./yalanime-collector.js', import.meta.url), 'utf8');
+  const source = await readFile(new URL('./sources/yalanime-collector.js', import.meta.url), 'utf8');
   const started = Date.now();
   const deadline = started + settings.collectionMinutes * 60_000;
   const collected = [], failures = [], skipped = [];
@@ -154,7 +154,7 @@ export async function main() {
   let videos;
   if (storage && merged.library.anime.length) {
     try {
-      const {discoverFallback, downloadFallback} = await import('./anime-slayer.mjs');
+      const {discoverFallback, downloadFallback} = await import('./sources/anime-slayer.mjs');
       const deadline = started + 170 * 60_000;
       const staged = structuredClone(merged.library);
       const index = await discoverFallback(staged, Math.min(deadline, Date.now() + 5 * 60_000));

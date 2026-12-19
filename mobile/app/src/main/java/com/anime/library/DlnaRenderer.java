@@ -2,8 +2,8 @@ package com.anime.library;
 import java.net.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import org.w3c.dom.*;
-import javax.xml.parsers.*;
+import org.xmlpull.v1.XmlPullParser;
+import android.util.Xml;
 
 final class DlnaRenderer {
     final String name, service;
@@ -37,23 +37,35 @@ final class DlnaRenderer {
             if(split<0 || !response.startsWith("HTTP/1.") || !response.substring(0,response.indexOf("\r\n")).contains(" 200 ")) throw new IOException("Description unavailable");
             xml=java.util.Arrays.copyOfRange(raw,split+4,raw.length);
         }
-        DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
-        factory.setFeature("http://xml.org/sax/features/external-general-entities",false);
-        factory.setFeature("http://xml.org/sax/features/external-parameter-entities",false);
-        Document doc=factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
-        NodeList names=doc.getElementsByTagName("friendlyName");
-        String name=names.getLength()>0?names.item(0).getTextContent():host;
-        NodeList services=doc.getElementsByTagName("service");
-        for(int i=0;i<services.getLength();i++){
-            Element e=(Element)services.item(i);
-            NodeList types=e.getElementsByTagName("serviceType"), urls=e.getElementsByTagName("controlURL");
-            if(types.getLength()==0 || urls.getLength()==0) continue;
-            String type=types.item(0).getTextContent().trim();
-            if(!type.matches("urn:schemas-upnp-org:service:AVTransport:[0-9]+")) continue;
-            URI control=uri.resolve(urls.item(0).getTextContent().trim());
+        XmlPullParser parser=Xml.newPullParser();
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);
+        parser.setInput(new ByteArrayInputStream(xml),null);
+        String name=host, type=null, url=null;
+        int serviceDepth=-1;
+        boolean foundName=false;
+        java.util.List<String[]> candidates=new java.util.ArrayList<>();
+        for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.nextToken()){
+            if(event==XmlPullParser.DOCDECL) throw new IOException("DOCTYPE is not allowed");
+            if(event==XmlPullParser.START_TAG){
+                String tag=parser.getName();
+                if("friendlyName".equals(tag) && !foundName){
+                    name=parser.nextText().trim(); foundName=true;
+                } else if("service".equals(tag)){
+                    serviceDepth=parser.getDepth(); type=null; url=null;
+                } else if(serviceDepth>=0 && parser.getDepth()==serviceDepth+1){
+                    if("serviceType".equals(tag)) type=parser.nextText().trim();
+                    else if("controlURL".equals(tag)) url=parser.nextText().trim();
+                }
+            } else if(event==XmlPullParser.END_TAG && serviceDepth==parser.getDepth() && "service".equals(parser.getName())){
+                if(type!=null && url!=null && type.matches("urn:schemas-upnp-org:service:AVTransport:[0-9]+"))
+                    candidates.add(new String[]{type,url});
+                serviceDepth=-1;
+            }
+        }
+        for(String[] candidate:candidates){
+            URI control=uri.resolve(candidate[1]);
             if(!"http".equals(control.getScheme()) || !host.equals(control.getHost()) || control.getUserInfo()!=null) continue;
-            return new DlnaRenderer(name,type,control);
+            return new DlnaRenderer(name,candidate[0],control);
         }
         throw new IOException("AVTransport unavailable");
     }

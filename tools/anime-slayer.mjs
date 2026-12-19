@@ -1,3 +1,4 @@
+import {setTimeout as wait} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
@@ -34,9 +35,13 @@ export async function listEpisodes(show, deadline, request = fetch) {
   const title = aliases.get(show.title.toLowerCase()) || show.title;
   const query = title.split(/[;:]/)[0].split(' ').slice(0, 6).join(' ').replace(/\s+season \d+$/i, '');
   const get = async path => {
-    const res = await request(site + path, {signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'error'});
-    if (!res.ok) throw new Error('Anime Slayer HTTP ' + res.status);
-    return res;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await request(site + path, {signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual'});
+      if (res.ok) return res;
+      await res.body?.cancel();
+      if (attempt || ![502, 503, 504].includes(res.status)) throw new Error('HTTP ' + res.status);
+      await wait(1500);
+    }
   };
   const data = await (await get('/api/search.php?q=' + encodeURIComponent(query))).json();
   const matches = (Array.isArray(data) ? data : data.results ?? data.data ?? []).filter(row =>
@@ -167,8 +172,9 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
         for (const number of episodes.keys()) {
           if (!present.has(number)) show.episodes.push({number, links: [], fallbackOnly: true});
         }
-      } catch {
-        log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' '));
+      } catch (error) {
+        const reason = /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;
+        log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' ') + ': ' + reason);
       }
     }
   }

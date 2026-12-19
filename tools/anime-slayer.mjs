@@ -1,5 +1,6 @@
 import {setTimeout as wait} from 'node:timers/promises';
 import {chromium} from 'playwright-core';
+import {get as httpsGet} from 'node:https';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
@@ -117,7 +118,7 @@ async function usePlayer(url, number, deadline, consume) {
       try {
         const response = await fetch(target, {redirect: 'error', signal: AbortSignal.timeout(timeout(deadline, 20000))});
         await route.fulfill({body: Buffer.from(await response.arrayBuffer()), status: response.status,
-          contentType: response.headers.get('content-type') || 'application/octet-stream'});
+          contentType: response.headers['content-type'] || 'application/octet-stream'});
       } catch { await route.abort().catch(() => {}); }
     });
     await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
@@ -154,18 +155,27 @@ export async function downloadFallback(url, number, directory, deadline, minutes
   });
 }
 
-export async function saveMp4(src, directory, end, request = fetch) {
+// Stream large responses through node:https. A remote close during backpressure
+// can abort the entire runner in Node 24's bundled fetch implementation.
+function openVideo(src, signal) {
+  return new Promise((resolve, reject) => {
+    const request = httpsGet(src, {signal, agent: false}, resolve);
+    request.once('error', reject);
+  });
+}
+
+export async function saveMp4(src, directory, end, request = openVideo) {
   if (!allowedVideo(src)) throw new Error('Unapproved video host');
-  const response = await request(src, {redirect: 'error', signal: AbortSignal.timeout(timeout(end, 170 * 60000))});
-  const length = Number(response.headers.get('content-length'));
-  if (response.status !== 200 || !Number.isSafeInteger(length) || length < 1000000 || length >= 2 ** 31 ||
-      !/^(video\/mp4|application\/octet-stream)\b/i.test(response.headers.get('content-type') || '')) {
-    await response.body?.cancel();
-    throw new Error('Invalid Anime Slayer download, HTTP ' + response.status);
+  const response = await request(src, AbortSignal.timeout(timeout(end, 170 * 60000)));
+  const length = Number(response.headers['content-length']);
+  if (response.statusCode !== 200 || !Number.isSafeInteger(length) || length < 1000000 || length >= 2 ** 31 ||
+      !/^(video\/mp4|application\/octet-stream)\b/i.test(response.headers['content-type'] || '')) {
+    response.destroy();
+    throw new Error('Invalid Anime Slayer download, HTTP ' + response.statusCode);
   }
   const path = join(directory, 'fallback.mp4');
   let size = 0;
-  await pipeline(response.body, async function* (chunks) {
+  await pipeline(response, async function* (chunks) {
     let header = Buffer.alloc(0);
     for await (const chunk of chunks) {
       if (header.length < 12) {

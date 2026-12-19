@@ -18,30 +18,39 @@ public class MainActivity extends Activity {
  private void notifyUser(String message) {
   Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  }
+ private void error(String message) {
+  if(!isFinishing() && !isDestroyed()) new AlertDialog.Builder(this).setTitle("خطأ في البث").setMessage(message).setPositiveButton("حسنًا",null).show();
+ }
+ private String detail(Exception e) { return e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage()).replaceAll("https?://\\S+", "[URL]"); }
  private void cast(String value) {
   if(busy){notifyUser("البحث جارٍ بالفعل");return;}
-  if(value==null || value.length()>8192){notifyUser("رابط الفيديو غير صالح");return;}
+  if(value==null || value.length()>8192){error("رابط الفيديو غير صالح");return;}
   final URI media;
   try {
    media=new URI(value);
    if(!"https".equals(media.getScheme()) || media.getHost()==null || media.getUserInfo()!=null) throw new Exception();
-  } catch(Exception e) { notifyUser("رابط الفيديو غير مدعوم"); return; }
+  } catch(Exception e) { error("رابط الفيديو غير مدعوم"); return; }
   busy=true;
   AlertDialog searching=new AlertDialog.Builder(this).setTitle("البث إلى التلفاز")
     .setMessage("جارٍ البحث عن شاشات DLNA على الشبكة المحلية…").setCancelable(false).create();
   searching.show();
   worker.execute(()->{
    List<DlnaRenderer> devices=new ArrayList<>();
+   List<String> errors=new ArrayList<>();
+   android.net.wifi.WifiManager.MulticastLock lock=null;
    try {
+    android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+    if(wifi!=null){lock=wifi.createMulticastLock("anime-cast");lock.acquire();}
     for(String location:DlnaDiscovery.discover()){
      if(devices.size()>=12) break;
-     try { devices.add(DlnaRenderer.resolve(location)); } catch(Exception ignored){}
+     try { devices.add(DlnaRenderer.resolve(location)); } catch(Exception e){errors.add(detail(e));}
     }
-   } catch(Exception ignored){}
+   } catch(Exception e){errors.add(detail(e));} finally {if(lock!=null && lock.isHeld())lock.release();}
    runOnUiThread(()->{
     if(isFinishing() || isDestroyed()) return;
     busy=false;
     searching.dismiss();
+    if(devices.isEmpty() && !errors.isEmpty()){error("فشل اكتشاف الشاشة:\n"+String.join("\n",errors));return;}
     if(devices.isEmpty()){new AlertDialog.Builder(this).setTitle("لم يتم العثور على شاشة").setMessage("تأكد من اتصال الهاتف والتلفاز بالشبكة نفسها وتفعيل DLNA على التلفاز.").setPositiveButton("حسنًا",null).show();return;}
     String[] names=new String[devices.size()];
     for(int i=0;i<names.length;i++) names[i]=devices.get(i).name;
@@ -50,6 +59,7 @@ public class MainActivity extends Activity {
      busy=true;
      worker.execute(()->{
       boolean ok=false;
+      String failure="";
       try {
        for(java.net.InetAddress address:java.net.InetAddress.getAllByName(media.getHost())){
         if(address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress() || address.isMulticastAddress()) throw new Exception();
@@ -57,12 +67,14 @@ public class MainActivity extends Activity {
        DlnaRenderer d=devices.get(index);
        DlnaTransport.play(d.control,d.service,media);
        ok=true;
-      } catch(Exception ignored){}
+      } catch(Exception e){failure=detail(e);}
+      final String reason=failure;
       final boolean success=ok;
       runOnUiThread(()->{
        busy=false;
        if(isFinishing() || isDestroyed())return;
-       notifyUser(success?"تم إرسال الفيديو إلى التلفاز":"تعذر تشغيل الفيديو على التلفاز");
+       if(success) notifyUser("تم إرسال الفيديو إلى التلفاز");
+       else error("تعذر تشغيل الفيديو على التلفاز:\n"+reason);
        if(success && web.getUrl()!=null && trusted(Uri.parse(web.getUrl())))
         web.evaluateJavascript("document.querySelector('video')?.pause()",null);
       });
@@ -96,6 +108,12 @@ public class MainActivity extends Activity {
   s.setAllowFileAccess(false);
   s.setAllowContentAccess(false);
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onJsAlert(WebView view,String url,String message,JsResult result){
+    if(!trusted(Uri.parse(url)) || isFinishing() || isDestroyed()){result.cancel();return true;}
+    new AlertDialog.Builder(MainActivity.this).setTitle("Anime Library").setMessage(message).setPositiveButton("حسنًا",(d,w)->result.confirm()).setOnCancelListener(d->result.cancel()).show();return true;
+   }
+  });
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
     if (!r.isForMainFrame()) return false;

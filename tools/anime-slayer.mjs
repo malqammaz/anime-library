@@ -118,7 +118,7 @@ async function usePlayer(url, number, deadline, consume) {
       try {
         const response = await fetch(target, {redirect: 'error', signal: AbortSignal.timeout(timeout(deadline, 20000))});
         await route.fulfill({body: Buffer.from(await response.arrayBuffer()), status: response.status,
-          contentType: response.headers['content-type'] || 'application/octet-stream'});
+          contentType: response.headers.get('content-type') || 'application/octet-stream'});
       } catch { await route.abort().catch(() => {}); }
     });
     await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});

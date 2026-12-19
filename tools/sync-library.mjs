@@ -154,8 +154,13 @@ export async function main() {
   let videos;
   if (storage && merged.library.anime.length) {
     try {
-      videos = await prepareVideos(merged.library, {
-        storage, assets, settings, deadline: started + 170 * 60_000, failures: mirrorIssues,
+      const {discoverFallback, downloadFallback} = await import('./anime-slayer.mjs');
+      const deadline = started + 170 * 60_000;
+      const staged = structuredClone(merged.library);
+      const index = await discoverFallback(staged, Math.min(deadline, Date.now() + 5 * 60_000));
+      videos = await prepareVideos(staged, {
+        fallback: {index, download: downloadFallback},
+        storage, assets, settings, deadline, failures: mirrorIssues,
       });
     } catch (error) {
       mirrorIssues.push({error: error.message});

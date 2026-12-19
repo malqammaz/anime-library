@@ -155,7 +155,7 @@ export function releaseStorage(repository, token) {
   };
 }
 
-export async function prepareVideos(library, {storage, assets: listedAssets, deadline, failures, settings = readSettings(), download = downloadMega, log = console.log}) {
+export async function prepareVideos(library, {storage, assets: listedAssets, deadline, failures, settings = readSettings(), download = downloadMega, fallback, log = console.log}) {
   const episodes = latestEpisodes(library, settings.episodesPerAnime);
   const blocked = new Map();
   log(`[Video mirror] Checking existing GitHub assets for ${episodes.size} episodes`);
@@ -170,21 +170,40 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
       return;
     }
     const url = episode.links.map(link => megaLink(link.url)).find(Boolean);
-    if (!url) {
-      progress('Skipped because no supported MEGA file link was found');
-      failures.push({title: show.title, episode: episode.number, error: 'No supported MEGA file link'});
-      return;
-    }
-    const fingerprint = createHash('sha256').update(url).digest('hex');
-    if (!settings.retryBlocked && episode.blockedMirrorSource === fingerprint) {
-      failures.push({title, episode: episode.number, error: 'Previously blocked source; skipped'});
-      return;
-    }
+    const alternate = fallback?.index.get(pageKey(show.animeUrl))?.get(numberOf(episode.number));
+    const fingerprint = url && createHash('sha256').update(url).digest('hex');
+    const skip = url && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
     let directory;
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
-      progress('Downloading from MEGA');
-      const {path, extension} = await download(url, directory, deadline, progress, settings.downloadMinutes);
+      let file;
+      if (url && !skip) {
+        progress('Downloading from MEGA');
+        try {
+          file = await download(url, directory, deadline, progress, settings.downloadMinutes);
+        } catch (error) {
+          if (/\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
+          if (!alternate) throw error;
+          progress('MEGA download failed');
+        }
+      }
+      if (!file) {
+        if (!alternate) throw new Error(skip ? 'Previously blocked source; skipped' : 'No supported MEGA file link');
+        progress('Trying Anime Slayer');
+        try {
+          const tryMega = (raw, end, previousError) => {
+            const other = megaLink(raw);
+            if (!other || other === url) throw previousError;
+            progress('Trying a different MEGA file from Anime Slayer');
+            return download(other, directory, end, progress, settings.downloadMinutes);
+          };
+          file = await fallback.download(alternate, numberOf(episode.number), directory, deadline, settings.downloadMinutes, tryMega);
+        } catch (error) {
+          // Never persist temporary CDN URLs in reports.
+          throw new Error('Anime Slayer unavailable: ' + error.message.split('\n')[0].replace(/https?:\/\/\S+/g, '[URL]'));
+        }
+      }
+      const {path, extension} = file;
       const name = key + extension;
       for (const asset of assets.filter(asset => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);
@@ -196,7 +215,6 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
       assets.push(asset);
       progress('Upload complete');
     } catch (error) {
-      if (/\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
       progress(`Failed: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
       failures.push({title: show.title, episode: episode.number, error: error.message});
     } finally {
@@ -223,6 +241,18 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
     apply(current) {
       linkedAssets = new Set();
       for (const show of current.anime) {
+        const key = pageKey(show?.animeUrl);
+        const candidates = fallback?.index.get(key);
+        if (candidates) {
+          const numbers = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
+          for (const number of candidates.keys()) {
+            const id = episodeAssetKey(key, number);
+            if (episodes.get(id)?.episode.fallbackOnly && available.has(id) && !numbers.has(number)) {
+              show.episodes.push({number, title: 'الحلقة ' + number, links: []});
+            }
+          }
+          show.episodes.sort((a, b) => numberOf(a.number) - numberOf(b.number));
+        }
         for (const episode of show?.episodes ?? []) {
           episode.links = episode.links.filter(link => link.type !== linkType);
         }

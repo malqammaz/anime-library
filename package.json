@@ -5,6 +5,11 @@
   "scripts": {
     "sync": "node tools/sync-library.mjs"
   },
-  "engines": { "node": ">=22" },
-  "dependencies": { "linkedom": "0.18.15" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "linkedom": "0.18.15",
+    "playwright-core": "1.66.1"
+  }
 }

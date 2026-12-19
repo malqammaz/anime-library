@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
        if(success) notifyUser("تم إرسال الفيديو إلى التلفاز");
        else error("تعذر تشغيل الفيديو على التلفاز:\n"+reason);
        if(success && web.getUrl()!=null && trusted(Uri.parse(web.getUrl())))
-        web.evaluateJavascript("document.querySelector('video')?.pause()",null);
+        web.evaluateJavascript("document.querySelector('video')?.pause(); document.querySelectorAll('iframe').forEach(f=>{try{f.contentDocument?.querySelector('video')?.pause()}catch(e){}})",null);
       });
      });
     }).setNegativeButton("إلغاء",null).show();
@@ -126,10 +126,10 @@ public class MainActivity extends Activity {
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
    WebViewCompat.addWebMessageListener(web,"AnimeCast",Collections.singleton("https://malqammaz.github.io"),
     (view,message,origin,isMainFrame,reply)->{
-     if(isMainFrame && "https".equals(origin.getScheme()) && "malqammaz.github.io".equals(origin.getHost())
+     if("https".equals(origin.getScheme()) && "malqammaz.github.io".equals(origin.getHost())
        && view.getUrl()!=null && trusted(Uri.parse(view.getUrl()))) {
-       reply.postMessage("received");
-       cast(message.getData());
+       try { reply.postMessage("received"); } catch(Exception e) { android.util.Log.w("AnimeCast","Reply failed",e); }
+       try { cast(message.getData()); } catch(Exception e) { error("فشل بدء البث:\n"+detail(e)); }
      }
     });
   }

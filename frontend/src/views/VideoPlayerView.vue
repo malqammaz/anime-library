@@ -10,7 +10,16 @@ function castVideo() {
     alert('رابط الفيديو المباشر غير متاح للبث');
     return;
   }
-  window.AnimeCast?.postMessage(url);
+  const bridge = window.AnimeCast;
+  let timer;
+  try {
+    bridge.onmessage = () => clearTimeout(timer);
+    timer = setTimeout(() => alert('لم يستجب تطبيق Android لطلب البث. تأكد من تثبيت أحدث إصدار.'), 2500);
+    bridge.postMessage(url);
+  } catch (error) {
+    clearTimeout(timer);
+    alert('تعذر إرسال طلب البث إلى التطبيق.');
+  }
 }
 onMounted(mountVideoPlayer);
 </script>
@@ -155,7 +164,7 @@ onMounted(mountVideoPlayer);
         <button id="player-settings" class="icon-button" type="button" aria-label="إعدادات المشغّل" title="إعدادات المشغّل" aria-expanded="false" aria-controls="player-settings-panel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>
         </button>
-        <button v-if="canCast" id="cast" class="icon-button" type="button" title="البث إلى التلفاز" aria-label="البث إلى التلفاز" @click="castVideo">
+        <button v-if="canCast" id="cast" class="icon-button" type="button" title="البث إلى التلفاز" aria-label="البث إلى التلفاز" @click.stop.prevent="castVideo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8V4h18v15H11M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3M3 20h.01"/></svg>
         </button>
         <button

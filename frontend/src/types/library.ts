@@ -19,7 +19,7 @@ export interface Anime {
   catalogId?: string;
   title: string;
   image: string | null;
-  animeUrl: string | null;
+  source_urls: Record<string, string | null>;
   episodes: Episode[];
 }
 export interface PlaybackRecord {

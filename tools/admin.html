@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مصادر الأنمي</title>
+<style>
+body{max-width:38rem;margin:8vh auto;padding:1rem;background:#14161c;color:#eee;font:17px/1.7 system-ui}
+input,select,button{display:block;width:100%;box-sizing:border-box;margin:.4rem 0 1rem;padding:.7rem;border:1px solid #555;border-radius:.6rem;background:#222630;color:white;font:inherit}
+button{cursor:pointer;background:#ab193b}output{color:#ffcf91}
+</style>
+<h1>مصادر الأنمي</h1>
+<form>
+<label>الأنمي<select></select></label>
+<label id="title">عنوان الأنمي الجديد<input></label>
+<div></div>
+<p>اترك حقل المصدر فارغًا لإزالة رابطه مع الاحتفاظ بالحلقات.</p>
+<button disabled>حفظ المصادر</button>
+<output aria-live="polite"></output>
+</form>
+<script type="module" src="/admin.js"></script>
+</html>

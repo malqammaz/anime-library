@@ -7,7 +7,8 @@ import {join} from 'node:path';
 import {Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {promisify} from 'node:util';
-import {numberOf, pageKey} from '../catalog/library-merge.mjs';
+import {assetKey, source} from '../sources/providers.mjs';
+import {numberOf} from '../catalog/library-merge.mjs';
 
 import {readSettings} from '../sync-settings.mjs';
 
@@ -38,7 +39,7 @@ export function uploadedVideos(assets) {
 function latestEpisodes(library, limit) {
   const entries = new Map();
   for (const show of library.anime) {
-    const key = pageKey(show?.animeUrl);
+    const key = assetKey(show);
     if (!key) continue;
     const latest = [...(show.episodes ?? [])].sort((a, b) => numberOf(b.number) - numberOf(a.number)).slice(0, limit);
     for (const episode of latest) {
@@ -163,14 +164,14 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
   const available = uploadedVideos(assets);
 
   async function processEpisode([key, {show, episode}], position) {
-    const title = String(show.title ?? show.animeUrl).replace(/[\r\n]/g, ' ');
+    const title = String(show.title ?? show.catalogId).replace(/[\r\n]/g, ' ');
     const progress = message => log(`[Video ${position}/${episodes.size}] ${title}, episode ${episode.number}: ${message}`);
     if (available.has(key)) {
       progress('Already on GitHub, skipping download');
       return;
     }
-    const url = episode.links.map(link => megaLink(link.url)).find(Boolean);
-    const alternate = fallback?.index.get(pageKey(show.animeUrl))?.get(numberOf(episode.number));
+    const url = source(show, 'yalanime') && episode.links.map(link => megaLink(link.url)).find(Boolean);
+    const alternate = fallback?.index.get(show.catalogId)?.get(numberOf(episode.number));
     const fingerprint = url && createHash('sha256').update(url).digest('hex');
     const skip = url && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
     let directory;
@@ -236,13 +237,21 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
     failures.push({error: 'Video mirror time limit reached; remaining episodes will be retried'});
   }
 
+  const configured = new Map(library.anime.map(show => [show.catalogId, show]));
+  function unchanged(show) {
+    const original = configured.get(show.catalogId);
+    return original && assetKey(original) === assetKey(show) &&
+      source(original, 'anime_slayer') === source(show, 'anime_slayer');
+  }
   let linkedAssets = new Set();
   return {
     apply(current) {
       linkedAssets = new Set();
       for (const show of current.anime) {
-        const key = pageKey(show?.animeUrl);
-        const candidates = fallback?.index.get(key);
+        const key = assetKey(show);
+        if (!key || !unchanged(show)) continue;
+        if (!show.title && configured.get(show.catalogId).title) show.title = configured.get(show.catalogId).title;
+        const candidates = fallback?.index.get(show.catalogId);
         if (candidates) {
           const numbers = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
           for (const number of candidates.keys()) {
@@ -253,11 +262,9 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
           }
           show.episodes.sort((a, b) => numberOf(a.number) - numberOf(b.number));
         }
-        for (const episode of show?.episodes ?? []) {
-          episode.links = episode.links.filter(link => link.type !== linkType);
-        }
       }
-      for (const [key, {episode}] of latestEpisodes(current, settings.episodesPerAnime)) {
+      for (const [key, {show, episode}] of latestEpisodes(current, settings.episodesPerAnime)) {
+        if (!unchanged(show)) continue;
         const asset = available.get(key);
         if (!asset) {
           const fingerprint = blocked.get(key);
@@ -266,17 +273,8 @@ export async function prepareVideos(library, {storage, assets: listedAssets, dea
         }
         delete episode.blockedMirrorSource;
         linkedAssets.add(asset.id);
+        episode.links = episode.links.filter(link => link.type !== linkType);
         episode.links.unshift({url: asset.browser_download_url, label: 'تحميل من GitHub', type: linkType, quality: ''});
-      }
-    },
-    async prune() {
-      for (const asset of assets) {
-        if (!assetPattern.test(asset.name) || linkedAssets.has(asset.id)) continue;
-        try {
-          await storage.remove(asset.id);
-        } catch (error) {
-          failures.push({error: `Could not remove expired video ${asset.name}: ${error.message}`});
-        }
       }
     },
     get linkedCount() { return linkedAssets.size; },

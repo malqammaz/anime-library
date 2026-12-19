@@ -14,8 +14,8 @@ as $$
     'anime', coalesce((
       select jsonb_agg(
         a.details || jsonb_strip_nulls(jsonb_build_object(
-          'catalogId', a.id, 'title', a.title, 'animeUrl', a.source_url, 'image', a.image_url
-        )) || jsonb_build_object('episodes', coalesce((
+          'catalogId', a.id, 'title', a.title, 'image', a.image_url
+        )) || jsonb_build_object('source_urls', coalesce(a.source_urls, '{}'::jsonb), 'episodes', coalesce((
           select jsonb_agg((e.details - 'addedOrder') || jsonb_strip_nulls(jsonb_build_object(
             'title', e.title, 'links', e.links, 'addedOrder', e.added_order
           )) order by e.position)

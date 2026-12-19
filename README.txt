@@ -14,14 +14,14 @@
 - يجمع مجلد tools/scraping ملفات المزامنة. يبدأ التشغيل من sync-library.mjs وتُقرأ الإعدادات من sync-settings.mjs.
 - يحتوي sources على ملفات Yalanime وAnime Slayer، وcatalog على دمج البيانات وحفظها، وmirror على نسخ الفيديو إلى GitHub Releases.
 - لتشغيل اختبار جمع الحلقات من صفحات متعددة، استخدم node --test tools/scraping/tests/episode-pagination.test.mjs.
-- tools/scraping/sources/yalanime-collector.js نسخة ثابتة من سكربت sync-anime-library.js في malqammaz/script-browser-scripts عند commit 727010b؛ حدّث النسخة عند تغيير محددات الموقع.
+- tools/scraping/sources/yalanime-collector.js مبني على سكربت sync-anime-library.js في malqammaz/script-browser-scripts عند commit 727010b؛ حدّث النسخة عند تغيير محددات الموقع.
 
 التنقل: الأنمي ← الحلقات ← روابط المشاهدة، والروابط تفتح في نفس الصفحة.
 
 تحميل آخر الحلقات لكل أنمي (30 افتراضياً):
 - فعّل ENABLE_VIDEO_MIRROR بقيمة true من Settings → Secrets and variables → Actions → Variables إذا عندك إذن بإعادة نشر الفيديوهات.
 - تنزيل ملفات MEGA يتم على جهاز GitHub Actions. يحفظ الإجراء الملفات في إصدار episode-videos ويضيف رابط «تحميل من GitHub» بجانب روابط الحلقة الأصلية.
-- يتخطى تنزيل أي حلقة موجودة في الإصدار، ويحذف الملفات الأقدم بعد تحديث المكتبة بنجاح. إذا تعذر تحميل حلقة تبقى روابطها الأصلية متاحة وتظهر المشكلة في سجل التشغيل.
+- يتخطى تنزيل أي حلقة موجودة في الإصدار، ويحتفظ بالملفات الأقدم. إذا تعذر تحميل حلقة تبقى روابطها الأصلية متاحة وتظهر المشكلة في سجل التشغيل.
 واجهة داكنة تدعم العرض على الهاتف، مع البحث والترتيب بالاسم وعرض الأنميات كبطاقات أو قائمة.
 تظهر أعداد الحلقات ومصادر المشاهدة في واجهة المكتبة.
 زر «وضع علامة كمُشاهد» لكل حلقة يقرأ ويكتب إلى سجل المشاهدة المشترك في Supabase.
@@ -31,14 +31,14 @@
 1. شغّل supabase/relational-catalog.sql في SQL Editor مرة واحدة بعد إعداد صلاحيات قاعدة البيانات السابقة.
 2. تأكّد من وجود SUPABASE_CATALOG_SECRET في GitHub Actions على المستودع.
 3. أضف روابط الأنميات في Supabase، ثم انشر الكود وشغّل Sync anime library على main. تعمل المزامنة مباشرةً مع قاعدة البيانات.
-4. عدّل public.animes وpublic.episodes مباشرةً من Table Editor في لوحة Supabase. لإضافة أنمي باليد، اضبط source_url على رابط صفحة الأنمي واترك id لقاعدة البيانات. يمكن ترك العنوان والصورة فارغين حتى المزامنة التالية. حذف الأنمي يحذف حلقاته التابعة.
+4. عدّل public.animes وpublic.episodes مباشرةً من Table Editor في لوحة Supabase. لإضافة أنمي باليد، اضبط source_urls على كائن الروابط واترك id لقاعدة البيانات. يمكن ترك العنوان والصورة فارغين حتى المزامنة التالية. حذف الأنمي يحذف حلقاته التابعة.
 5. شغّل supabase/catalog-recovery.sql مرة واحدة في SQL Editor لتفعيل النسخ الاحتياطي والاستعادة.
 
 إذا كان animes.id من نوع text في مشروعك الحالي، شغّل supabase/anime-numeric-ids.sql مرة واحدة في SQL Editor. يُرقّم الأنميات بترتيب عرضها السابق ويحدّث episodes.anime_id تلقائياً.
 
 إعدادات المزامنة العامة
 من Settings → Secrets and variables → Actions → Variables أضف القيم التي تريد تغييرها.
-MIRROR_EPISODES_PER_ANIME = 30 (1–300): عدد أحدث الحلقات المحفوظة لكل أنمي. خفض العدد يؤدي إلى حذف ملفات الإصدار الخارجة عن النطاق بعد حفظ الروابط.
+MIRROR_EPISODES_PER_ANIME = 30 (1–300): عدد أحدث الحلقات المحفوظة لكل أنمي. خفض العدد لا يحذف الملفات القديمة.
 MIRROR_PARALLEL_DOWNLOADS = 3 (1–8): عدد التنزيلات المتزامنة.
 MIRROR_DOWNLOAD_MINUTES = 120 (1–170): الحد الأقصى لتنزيل الملف الواحد.
 COLLECTION_MINUTES = 90 (1–160): الوقت المتاح لجمع بيانات الأنمي.
@@ -76,3 +76,11 @@ V3: إعدادات وموثوقية المكتبة
 - فحوص الكود: npm run typecheck --prefix frontend، npm run lint --prefix frontend. التنسيق: npm run format --prefix frontend. TypeScript تدريجي، لا تزال مكونات Vue الحالية JavaScript.
 
 V4 performance: run supabase/catalog-revision.sql in the Supabase SQL Editor to enable a small revision-only request for unchanged catalog data. This optional migration changes no records; older database deployments fall back to the original full catalog endpoint. The frontend uses cached catalog data while refreshing, throttles repeated requests and versions service-worker caches per build.
+
+إدارة مصادر الأنمي
+- يتطلب التحديث وجود source_urls من نوع JSONB وترحيل الروابط مسبقًا. بعد latest-episodes.sql نفّذ supabase/multiple-source-urls.sql لتحديث دوال القراءة والحفظ قبل أول مزامنة. أوقف المزامنة أثناء النشر. لا تُعد تشغيل ملف إنشاء الجداول على قاعدة قائمة.
+- مثال {"yalanime":"https://yalanime.com/anime/example/","anime_slayer":null}
+- استخدم صفحة HTTPS مباشرة لكل مصدر مُصرّح به. تُتجاهل القيم الفارغة. لا بحث بالاسم. Yalanime لجمع البيانات، وAnime Slayer ضمن مرحلة نسخ الفيديو عند تفعيلها، ويعمل منفردًا برابط https://animeslayer.to/e/Example حتى لو لم يوجد رابط Yalanime.
+- لتعديل الروابط شغّل node tools/admin-server.mjs بعد ضبط SUPABASE_CATALOG_SECRET في بيئة الخادم المحلي فقط. افتح http://127.0.0.1:4317 واختر الأنمي. امسح الرابط ثم احفظ لتعطيل مصدر. لا تنشر الخادم على الإنترنت.
+- تُحفظ مفاتيح المصادر الأخرى. لإضافة مزوّد سجّل النطاق والمسار في tools/scraping/sources/providers.mjs وأضف معالج الجمع واختباراته. تظهر الحقول تلقائيًا.
+- بعد الدمج واختبار القراءة والتعديل والمزامنة والتحقق من الروابط والنسخة الاحتياطية، يمكن تنفيذ ملف supabase/manual/drop-old-source.sql يدويًا فقط. لا تستخدمه أثناء تشغيل الكود السابق.

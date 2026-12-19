@@ -110,19 +110,18 @@ async function usePlayer(url, number, deadline, consume) {
   });
   try {
     const page = await browser.newPage({serviceWorkers: 'block', acceptDownloads: false});
-    await page.context().route('**/*', async route => {
+    await page.context().route('**/*', route => {
       const request = route.request();
       const target = new URL(request.url());
       if (target.origin !== site || request.method() !== 'GET' ||
           !['document', 'script', 'xhr', 'fetch'].includes(request.resourceType())) return route.abort();
-      try {
-        const response = await fetch(target, {redirect: 'error', signal: AbortSignal.timeout(timeout(deadline, 20000))});
-        await route.fulfill({body: Buffer.from(await response.arrayBuffer()), status: response.status,
-          contentType: response.headers.get('content-type') || 'application/octet-stream'});
-      } catch { await route.abort().catch(() => {}); }
+      return route.continue();
     });
-    await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
-    await page.locator('#video-player[src*="/assets/player/"]').waitFor({state: 'attached', timeout: timeout(deadline, 25000)});
+    const pageResponse = await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
+    if (!pageResponse?.ok()) throw new Error('Player page HTTP ' + pageResponse?.status());
+    await page.locator('#video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]').waitFor({
+      state: 'attached', timeout: timeout(deadline, 40000),
+    });
     const current = await page.getByText('أنت تشاهد', {exact: true}).evaluate(el => el.nextElementSibling.textContent.trim());
     if (page.url() !== url || current !== 'الحلقة ' + number) throw new Error('Unexpected active episode');
     const server = name => page.locator('button[data-server]:visible').filter({hasText: name});

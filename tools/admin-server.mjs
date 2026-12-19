@@ -18,8 +18,8 @@ createServer(async (req, res) => {
   };
   if (req.headers.host !== new URL(origin).host) return json(403, {});
   try {
-    if (req.method === 'GET' && ['/', '/admin.js'].includes(req.url)) {
-      const html = req.url === '/';
+    if (req.method === 'GET' && ['/', '/?saved', '/admin.js'].includes(req.url)) {
+      const html = req.url !== '/admin.js';
       res.setHeader('Content-Type', html ? 'text/html; charset=utf-8' : 'text/javascript');
       return res.end(await readFile(new URL(html ? 'admin.html' : 'admin.js', import.meta.url)));
     }

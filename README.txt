@@ -13,7 +13,7 @@
 - للمطورين: npm ci. تجربة قراءة فقط: npm run sync -- --dry-run --limit=1.
 - يجمع مجلد tools/scraping ملفات المزامنة. يبدأ التشغيل من sync-library.mjs وتُقرأ الإعدادات من sync-settings.mjs.
 - يحتوي sources على ملفات Yalanime وAnime Slayer، وcatalog على دمج البيانات وحفظها، وmirror على نسخ الفيديو إلى GitHub Releases.
-- لتشغيل اختبار جمع الحلقات من صفحات متعددة، استخدم node --test tools/scraping/tests/episode-pagination.test.mjs.
+- لتشغيل اختبار جمع الحلقات من صفحات متعددة، استخدم npm run test:sync.
 - tools/scraping/sources/yalanime-collector.js مبني على سكربت sync-anime-library.js في malqammaz/script-browser-scripts عند commit 727010b؛ حدّث النسخة عند تغيير محددات الموقع.
 
 التنقل: الأنمي ← الحلقات ← روابط المشاهدة، والروابط تفتح في نفس الصفحة.
@@ -92,3 +92,12 @@ V4 performance: run supabase/catalog-revision.sql in the Supabase SQL Editor to 
 - المزامنة المحلية تعمل في عملية فرعية. نسخ الفيديو يتطلب ENABLE_VIDEO_MIRROR=true وGITHUB_TOKEN بصلاحيات الإصدار وffprobe وmegatools وChrome. تعرض اللوحة مساحة إصدار episode-videos وحالة آخر إجراء عند توفر GitHub. يشير HTTP إلى استجابة الصفحة فقط. يشمل التشخيص الفجوات والروابط المفقودة وآخر 12 نتيجة لكل أنمي. فحص الفيديو قبل الرفع يتحقق من المسار والمدة والحجم والبصمة عند توفرها، ولا يفك ترميز كل إطار.
 - تُجمع سلسلتان معًا وتُحفظ كل سلسلة فور انتهائها. لا تُستأنف بايتات تحميل منقطع. يعيد التشغيل اكتشاف الأعمال الناقصة مع تخطي الروابط المحفوظة. SYNC_ANIME_ID يحدد سلسلة وSYNC_EPISODE يحدد حلقة ضمنها.
 - فعّل إشعارات التحديث من جدول الأسبوع. يعمل الفحص كل خمس دقائق أثناء فتح الواجهة خارج المشغل. الساعات تقدير من السجل. يتطلب التخطي التلقائي علامات مقدمة ونهاية محفوظة. الضغط المطول يسرّع الفيديو، والتبديل يعمل بين روابط فيديو HTTPS مباشرة. تظهر الشاشة البعيدة فقط إذا أعلن المتصفح عن جهاز متوافق عبر Remote Playback.
+
+دليل تنظيم الكود
+- يبدأ npm run sync من tools/scraping/sync-library.mjs. يختار plan.mjs الأعمال ويكتب report.mjs ملخص GitHub Actions.
+- sources/providers.mjs للتحقق من روابط المصادر. يتولى yalanime.mjs الطلبات ويحلل yalanime-collector.js الصفحات من خلال دالة مستوردة مباشرة.
+- catalog/collect-catalog.mjs لتشغيل المهام، وlibrary-merge.mjs لدمج النتائج، وsave-collected.mjs لحفظ التغييرات وإعادة المحاولة عند تعارض الإصدارات.
+- mirror/video-mirror.mjs ينسّق الفيديو. تختص assets.mjs بالمفاتيح والفهرس، وrelease-storage.mjs باتصال GitHub، وmega.mjs بالتنزيل، وinspect-video.mjs بفحص الوسائط.
+- tools/admin-server.mjs لمسارات لوحة التحكم وtools/admin/validation.mjs للتحقق من المدخلات.
+- في frontend/src تجد مراقبة الحلقات في composables/useEpisodeAlerts.js وإيماءات الفيديو في player/videoGestures.js.
+- بعد npm ci وnpm ci --prefix frontend شغّل npm run test:sync وnode --test tools/*.test.mjs. لفحص الواجهة شغّل npm run lint وnpm run typecheck وnpm run build من مجلد frontend.

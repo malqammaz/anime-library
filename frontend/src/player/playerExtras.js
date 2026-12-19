@@ -1,3 +1,4 @@
+import { bindVideoGestures } from './videoGestures.js';
 import { formatTime } from './progressSummary.js';
 import { readPreferences, updatePreferences } from '../utils/preferences.js';
 
@@ -38,9 +39,7 @@ export function mountPlayerExtras({
   let key,
     segments = [],
     thumbnails = [],
-    draft = null,
-    lastTap = 0,
-    lastSide = 0;
+    draft = null;
   function configure(data = {}) {
     key = data.key || key;
     segments = Array.isArray(data.segments) ? data.segments : [];
@@ -92,23 +91,7 @@ export function mountPlayerExtras({
       catch { remote.textContent='تعذّر الاتصال · حاول مجددًا'; }
     };
   }
-  let hold, previousSpeed;
-  function release(){
-    clearTimeout(hold);
-    if(previousSpeed!==undefined) {
-      video.playbackRate=previousSpeed;
-      previousSpeed=undefined;
-      lastTap=0;
-    }
-  }
-  video.addEventListener('pointerdown',event=>{
-    if (!event.isPrimary || event.button!==0 || video.paused) return;
-    release();
-    video.setPointerCapture?.(event.pointerId);
-    hold=setTimeout(()=>{previousSpeed=video.playbackRate; video.playbackRate=2;},450);
-  });
-  for(const type of ['pointerup','pointercancel','lostpointercapture','pause','emptied']) video.addEventListener(type,release);
-  window.addEventListener('blur',release);
+  bindVideoGestures(video,seek,window);
   function renderSegments() {
     if (!skip) return;
     const active = ranges().find(
@@ -249,21 +232,5 @@ export function mountPlayerExtras({
   });
   video.addEventListener('timeupdate', renderSegments);
   video.addEventListener('seeked', renderSegments);
-  // Touch-only double-tap, with separate left/right tap zones.
-  video.addEventListener('pointerup', (event) => {
-    if (event.pointerType !== 'touch') return;
-    const rect = video.getBoundingClientRect(),
-      fraction = (event.clientX - rect.left) / rect.width;
-    const side = fraction < 0.4 ? -1 : fraction > 0.6 ? 1 : 0;
-    const now = Date.now();
-    if (side && side === lastSide && now - lastTap < 350) {
-      seek(video.currentTime + side * 10);
-      lastTap = 0;
-      lastSide = 0;
-    } else {
-      lastTap = now;
-      lastSide = side;
-    }
-  });
   return { configure };
 }

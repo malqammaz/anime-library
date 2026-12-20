@@ -45,11 +45,44 @@ export async function listEpisodes(show, deadline, request = fetch) {
   return episodes;
 }
 
+const blkHosts = new Set(['bkvideo.site', 'videos.bkvideo.site']);
 function allowedVideo(raw) {
   const url = new URL(raw);
   return url.protocol === 'https:' && !url.port && !url.username && !url.password &&
-    /^(segments\.veldox\.xyz|download\d+\.mediafire\.com)$/.test(url.hostname) &&
-    /\.mp4$/i.test(url.pathname);
+    (blkHosts.has(url.hostname) ||
+      (/^(segments\.veldox\.xyz|download\d+\.mediafire\.com)$/.test(url.hostname) &&
+        /\.mp4$/i.test(url.pathname)));
+}
+
+export async function selectVideoServer(page, deadline, consume) {
+  const server = name => page.locator('button[data-server]:visible').filter({hasText: name});
+  const choices = [];
+  for (const [label, pattern] of [['M-FHD', /^\s*M-FHD\s*$/], ['BLK', /^\s*BLK\s*$/]]) {
+    const button = server(pattern);
+    if (await button.count() === 1) choices.push({label, button});
+  }
+  const mega = server(/^\s*Y-FHD\s*$/);
+  const hasMega = await mega.count() === 1;
+  if (!choices.length && !hasMega) choices.push({label: 'default'});
+  let failure = new Error('No direct MP4 server');
+  for (const {label, button} of choices) {
+    try {
+      if (button) await button.evaluate(el => el.click());
+      const prefix = label === 'BLK' ? 'https://bkvideo.site/' : 'https://';
+      const selector = `video[src^="${prefix}"], video source[src^="${prefix}"]`;
+      const video = page.frameLocator('#video-player').locator(selector).first();
+      const src = await video.getAttribute('src', {timeout: timeout(deadline, 25000)});
+      if (!src || !allowedVideo(src)) throw new Error('Unsupported Anime Slayer video source');
+      return await consume(src);
+    } catch (error) {
+      failure = new Error(label + ': ' + (error.name === 'TimeoutError'
+        ? 'No direct video URL before timeout' : error.message.split('\n')[0]), {cause: error});
+    }
+  }
+  if (!hasMega) throw failure;
+  await mega.evaluate(el => el.click());
+  const embed = await page.locator('#video-player[src^="https://mega.nz/embed/"]').getAttribute('src', {timeout: timeout(deadline, 10000)});
+  return consume(embed, failure);
 }
 
 // Run the site's ordinary player in a fresh browser without workflow credentials.
@@ -77,23 +110,7 @@ async function usePlayer(url, number, deadline, consume) {
     });
     const current = await page.getByText('أنت تشاهد', {exact: true}).evaluate(el => el.nextElementSibling.textContent.trim());
     if (page.url() !== url || current !== 'الحلقة ' + number) throw new Error('Unexpected active episode');
-    const server = name => page.locator('button[data-server]:visible').filter({hasText: name});
-    let failure;
-    try {
-      const mp4 = server(/^\s*M-FHD\s*$/);
-      if (await mp4.count() === 1) await mp4.evaluate(button => button.click());
-      const video = page.frameLocator('#video-player').locator('video[src^="https://"], video source[src^="https://"]').first();
-      const src = await video.getAttribute('src', {timeout: timeout(deadline, 25000)});
-      if (!src || !allowedVideo(src)) throw new Error('Unsupported Anime Slayer video source');
-      return await consume(src);
-    } catch (error) {
-      failure = error;
-    }
-    const mega = server(/^\s*Y-FHD\s*$/);
-    if (await mega.count() !== 1) throw failure;
-    await mega.evaluate(button => button.click());
-    const embed = await page.locator('#video-player[src^="https://mega.nz/embed/"]').getAttribute('src', {timeout: timeout(deadline, 10000)});
-    return await consume(embed, failure);
+    return await selectVideoServer(page, deadline, consume);
   } finally {
     await browser.close();
   }
@@ -126,12 +143,23 @@ function openVideo(src, signal) {
 
 export async function saveMp4(src, directory, end, request = openVideo) {
   if (!allowedVideo(src)) throw new Error('Unapproved video host');
-  const response = await request(src, AbortSignal.timeout(timeout(end, 170 * 60000)));
+  const signal = AbortSignal.timeout(timeout(end, 170 * 60000));
+  let response = await request(src, signal);
+  for (let hops = 0; [301, 302, 303, 307, 308].includes(response.statusCode); hops++) {
+    const location = response.headers.location;
+    response.destroy();
+    const next = location && URL.parse(location, src);
+    if (hops >= 3 || !next || !blkHosts.has(new URL(src).hostname) ||
+        !blkHosts.has(next.hostname) || !allowedVideo(next.href))
+      throw new Error('Invalid BLK redirect' + (next ? ' to ' + next.hostname : ''));
+    src = next.href;
+    response = await request(src, signal);
+  }
   const length = Number(response.headers['content-length']);
   if (response.statusCode !== 200 || !Number.isSafeInteger(length) || length < 1000000 || length >= 2 ** 31 ||
       !/^(video\/mp4|application\/octet-stream)\b/i.test(response.headers['content-type'] || '')) {
     response.destroy();
-    throw new Error('Invalid Anime Slayer download, HTTP ' + response.statusCode);
+    throw new Error('Invalid Anime Slayer download, HTTP ' + response.statusCode + ', type ' + (response.headers['content-type'] || 'unknown') + ', bytes ' + length);
   }
   const path = join(directory, 'fallback.mp4');
   let size = 0;

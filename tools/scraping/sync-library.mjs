@@ -1,4 +1,4 @@
-import { inspectInventory, inventoryIssues, finishedRequests } from './mirror/inventory.mjs';
+import { inspectInventory, inventoryIssues, finishedRequests, reconcileReleaseLinks } from './mirror/inventory.mjs';
 import { checkpointDatabase } from './catalog/checkpoint.mjs';
 import { workflowRpc } from './catalog/catalog-database.mjs';
 import { writeFile } from 'node:fs/promises';
@@ -114,6 +114,7 @@ export async function main() {
     if (videos) {
       await saveCollected([], checkpoints, (current) => {
         videos.apply(current);
+        reconcileReleaseLinks(assets, current);
         for (const row of current.anime) {
           if (!ids.has(row.catalogId)) continue;
           const issue = mirrorIssues.find((i) => i.catalogId === row.catalogId);

@@ -1,3 +1,5 @@
+import { normalizeLibrary } from '../../../library-data.js';
+import { reconcileReleaseLinks } from '../mirror/inventory.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkpointDatabase} from '../catalog/checkpoint.mjs';
@@ -103,4 +105,39 @@ test('changing the source keeps an existing GitHub video without downloading', a
   mirror.apply(doc);
   assert.deepEqual(failures, []);
   assert.equal(doc.anime[0].episodes[0].links[0].url, file.browser_download_url);
+});
+
+test('missing release URL stays recoverable but is never sent to the player', async () => {
+  const doc = structuredClone(library);
+  const mirror = await prepareVideos(doc, {assets:[], failures:[], log:()=>{}, deadline:Date.now()+30000});
+  mirror.apply(doc);
+  const links = () => normalizeLibrary(doc).anime[0].episodes[0].links;
+  assert.deepEqual(links(), []);
+  assert.equal(doc.anime[0].episodes[0].links[0].url,file.browser_download_url);
+  const other = {type:'media',url:'https://example.org/second.mp4'};
+  doc.anime[0].episodes[0].links.push(other);
+  reconcileReleaseLinks([],doc);
+  assert.deepEqual(links().map(l=>l.url),[other.url]);
+  reconcileReleaseLinks([file],doc);
+  assert.deepEqual(links().map(l=>l.url),[file.browser_download_url,other.url]);
+});
+
+test('equivalent source paths do not overwrite another catalog entry in the queue', async () => {
+  const doc=structuredClone(library);
+  const second=structuredClone(doc.anime[0]);
+  second.catalogId=2;
+  second.source_urls.yalanime=url.slice(0,-1);
+  doc.anime.push(second);
+  const digest='sha256:'+'c'.repeat(64);
+  const failures=[];
+  const mirror=await prepareVideos(doc, {
+    requests:[{id:5,anime_id:1,episode:'1'}], assets:[{...file,digest}], failures,
+    deadline:Date.now()+30000, log:()=>{},
+    fallback:{index:new Map([[1,new Map([[1,'first']])]]),download:async()=>({path:'mock',extension:'.mp4'})},
+    inspect:async()=>({size:file.size,digest})
+  });
+  mirror.apply(doc);
+  assert.deepEqual(failures,[]);
+  assert.deepEqual([...mirror.completedRequests],[5]);
+  assert.equal(second.episodes[0].links[0].url,file.browser_download_url);
 });

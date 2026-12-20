@@ -47,6 +47,8 @@ async function run(task) {
     if ([401, 403].includes(error.status)) {
       endSession();
       notice('تحقّق من بيانات دخول حساب المدير أو سجّل الدخول مجددًا.');
+    } else if (error.status === 409) {
+      notice('تعارض مع عملية جارية أو رابط مصدر مكرّر. تحقّق من الروابط، أو أعد محاولة الاستعادة بعد دقيقتين.');
     } else if (error.status === 400) {
       notice('تحقّق من اسم الأنمي وصيغة روابط المصادر وعدم تكرارها.');
     } else {

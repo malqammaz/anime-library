@@ -40,21 +40,18 @@ export async function cleanup() {
   const storage = releaseStorage(repo, token);
   const assets = await storage.list({ required: true });
   const byUrl = new Map(assets.map(a => [a.browser_download_url, a.id]));
-  const done = [];
-  try {
-    for (const url of urls) {
-      const id = byUrl.get(url);
-      if (!url.startsWith(prefix)) continue;
-      if (id !== undefined) {
-        if (!Number.isSafeInteger(id)) throw Error('Invalid asset id');
-        await storage.remove(id, { required: true });
-      } else if (assets.some(a => prefix + a.name === url)) {
-        throw Error('Unexpected asset URL');
-      }
-      done.push(url);
-    }
-  } finally {
-    if (done.length) await queue(done);
+  for (const url of urls) {
+    const id = byUrl.get(url);
+    if (!url.startsWith(prefix)) continue;
+    if (id !== undefined && !Number.isSafeInteger(id)) throw Error('Invalid asset id');
+    if (id === undefined && assets.some(a => prefix + a.name === url))
+      throw Error('Unexpected asset URL');
+    // Recheck after listing Releases. The lease outlasts the 30 second DELETE timeout.
+    const started = performance.now();
+    const ticket = await rpc('claim_video_deletion', { file_url: url });
+    if (!ticket || performance.now() - started > 60000) continue;
+    if (id !== undefined) await storage.remove(id, { required: true });
+    await rpc('finish_video_deletion', { file_url: url, ticket });
   }
   return (await queue()).length;
 }

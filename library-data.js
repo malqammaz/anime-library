@@ -29,7 +29,7 @@ function normalizeEpisode(episode, index) {
     ...(Array.isArray(episode.timelineThumbnails)&&{timelineThumbnails:episode.timelineThumbnails.flatMap(t=>t&&Number.isFinite(t.start)&&Number.isFinite(t.end)&&t.end>t.start&&t.start>=0&&safeUrl(t.url)?[{start:t.start,end:t.end,url:safeUrl(t.url)}]:[])}),
     ...(Number.isSafeInteger(episode.addedOrder) && episode.addedOrder > 0 && {addedOrder: episode.addedOrder}),
     title: String(episode.title || `الحلقة ${number}`),
-    links: episode.links.map(normalizeLink),
+    links: episode.links.filter(link => link?.releaseMissing !== true).map(normalizeLink),
   };
 }
 

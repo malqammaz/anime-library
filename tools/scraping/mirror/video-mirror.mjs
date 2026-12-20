@@ -15,6 +15,8 @@ import { assetPattern, episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { releaseStorage } from './release-storage.mjs';
 const linkType = 'github-video';
+// Release filenames remain stable. Queue entries must also distinguish catalog records.
+const jobKey = (show, releaseKey) => JSON.stringify([show.catalogId, releaseKey]);
 function latestEpisodes(library, limit, only, requests = []) {
   const entries = new Map();
   for (const show of library.anime) {
@@ -25,7 +27,8 @@ function latestEpisodes(library, limit, only, requests = []) {
       .filter((episode, i) => only || i < limit || requested(requests, show, episode));
     for (const episode of latest) {
       if (only && numberOf(episode.number) !== only) continue;
-      entries.set(episodeAssetKey(key, episode.number), { show, episode });
+      const releaseKey = episodeAssetKey(key, episode.number);
+      entries.set(jobKey(show, releaseKey), { show, episode, releaseKey });
     }
   }
   return entries;
@@ -51,18 +54,19 @@ export async function prepareVideos(
   log(`[Video mirror] Checking existing GitHub assets for ${episodes.size} episodes`);
   const assets = listedAssets ?? (await storage.list());
   const { valid } = inspectInventory(assets, library);
-  const available = uploadedVideos([...valid.values()]);
+  const byReleaseKey = uploadedVideos([...valid.values()]);
+  const available = new Map();
   const replacements = new Set();
   const refreshed = new Set();
   const manualRequests = requests.filter(r => !r.repair && r.episode != null);
   const preferred = new Map();
-  for (const [key, { show, episode }] of episodes) {
-    const existing = episode.links.map(l => valid.get(l.url)).find(Boolean);
+  for (const [key, { show, episode, releaseKey }] of episodes) {
+    const existing = episode.links.map(l => valid.get(l.url)).find(Boolean) ?? byReleaseKey.get(releaseKey);
     if (existing) available.set(key, existing);
     if (requested(manualRequests, show, episode)) replacements.add(key);
   }
 
-  async function processEpisode([key, { show, episode }], position) {
+  async function processEpisode([key, { show, episode, releaseKey }], position) {
     const title = String(show.title ?? show.catalogId).replace(/[\r\n]/g, ' ');
     const progress = (message) =>
       log(`[Video ${position}/${episodes.size}] ${title}, episode ${episode.number}: ${message}`);
@@ -157,7 +161,7 @@ export async function prepareVideos(
         return;
       }
       // Keep a working copy until its validated replacement has been committed.
-      const name = (available.has(key) || assets.some(a => a.name === key + extension && a.state === 'uploaded') ? episodeAssetKey(key + ':' + digest, episode.number) : key) + extension;
+      const name = (available.has(key) || assets.some(a => a.name === releaseKey + extension && a.state === 'uploaded') ? episodeAssetKey(releaseKey + ':' + digest, episode.number) : releaseKey) + extension;
       for (const asset of assets.filter((asset) => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);
       }
@@ -233,7 +237,7 @@ export async function prepareVideos(
         if (candidates) {
           const numbers = new Set((show.episodes ??= []).map((e) => numberOf(e.number)));
           for (const number of candidates.keys()) {
-            const id = episodeAssetKey(key, number);
+            const id = jobKey(show, episodeAssetKey(key, number));
             if (episodes.get(id)?.episode.fallbackOnly && available.has(id) && !numbers.has(number)) {
               show.episodes.push({ number, title: 'الحلقة ' + number, links: [] });
             }
@@ -251,8 +255,10 @@ export async function prepareVideos(
         if (preferred.has(show.catalogId)) show.last_video_source = preferred.get(show.catalogId);
         const asset = available.get(key);
         if (!asset) {
-          const alternatives = episode.links.filter(link => link.type !== linkType);
-          if (alternatives.length) episode.links = alternatives;
+          // Retain the last URL for reconciliation, but never offer a known missing video.
+          for (const link of episode.links) {
+            if (link.type === linkType) link.releaseMissing = true;
+          }
           const fingerprint = blocked.get(key);
           if (fingerprint) episode.blockedMirrorSource = fingerprint;
           continue;

@@ -51,3 +51,15 @@ export function finishedRequests(requests, ids, issues, completed = new Set()) {
     return !issues.some(i => r.anime_id == null || i.catalogId == null || i.catalogId === r.anime_id);
   }).map(r => r.id);
 }
+
+// Also check paused shows and episodes outside the normal download window.
+export function reconcileReleaseLinks(assets, document) {
+  const {valid} = inspectInventory(assets, document);
+  for (const show of document.anime) for (const episode of show.episodes ?? []) {
+    for (const link of episode.links ?? []) {
+      if (link.type !== 'github-video') continue;
+      if (valid.has(link.url)) delete link.releaseMissing;
+      else link.releaseMissing = true;
+    }
+  }
+}

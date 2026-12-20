@@ -114,3 +114,9 @@ library manually on main. No repository credentials are shipped to the admin pag
 Failed requests remain queued. See the ten latest reports on admin.html and the
 sync-report artifact in Actions. Inventory compares release metadata with links,
 without downloading every existing video. Unreferenced files are reported for review.
+
+Apply supabase/release-safety.sql after supabase/library-operations.sql and before
+deploying the cleanup worker. The worker claims each unreferenced release URL
+immediately before deletion. A concurrent restore of the same URL must retry
+after cleanup finishes. An interrupted claim expires after two minutes.
+The player hides missing release links until a later inventory confirms the file.

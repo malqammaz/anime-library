@@ -157,7 +157,7 @@ export function mountVideoPlayer() {
   for (const event of ['playing', 'pause', 'ended', 'waiting', 'error'])
     video.addEventListener(event, showControls);
   $('play').onclick = () => {
-    if(video.error){attempts=0;recover();return;}
+    if(video.error){userPaused=false;attempts=0;recover();return;}
     if (!video.paused) video.pause();
     else
       video
@@ -267,6 +267,14 @@ export function mountVideoPlayer() {
   }
   let retryEvents;
   let pendingResume = false;
+  let userPaused = false;
+  video.addEventListener('pause', () => {
+    if (!loadingVideo && !video.error && !video.ended) {
+      userPaused = true;
+      pendingResume = false;
+    }
+  });
+  video.addEventListener('play', () => { userPaused = false; });
   function recover() {
     clearTimeout(recoveryTimer);
     if (!video.src || !video.error) return;
@@ -295,7 +303,7 @@ export function mountVideoPlayer() {
         if(resumeAt>0 && resumeAt<video.duration) video.currentTime=resumeAt;
         loadingVideo=false;
         $('status').textContent='';
-        video.play().catch(()=>{$('status').textContent='اضغط تشغيل';});
+        if (!userPaused) video.play().catch(()=>{$('status').textContent='اضغط تشغيل';});
       },{once:true,signal:retryEvents.signal});
       video.src=next;
     },attempts===0?1000:2500);
@@ -312,7 +320,7 @@ export function mountVideoPlayer() {
     savePosition();
   });
   window.addEventListener('online', () => {
-    if (pendingResume && !video.error && !video.ended) {
+    if (pendingResume && !userPaused && !video.error && !video.ended) {
       pendingResume = false;
       video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لاستئناف الحلقة'; });
     }
@@ -344,6 +352,7 @@ export function mountVideoPlayer() {
     clearTimeout(recoveryTimer);
     retryEvents?.abort();
     pendingResume = false;
+    userPaused = false;
     attempts=0;
     const token = ++loadToken;
     loadingVideo = true;

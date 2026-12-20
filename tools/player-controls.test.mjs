@@ -32,7 +32,7 @@ async function fixture(hasNext=true) {
   function tick(ms){const end=now+ms;for(;;){const item=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!item||item[1].at>end)break;const [k,t]=item;now=t.at;if(t.repeat)t.at+=t.ms;else timers.delete(k);t.f()}now=end}
   mount(doc,win,location,{now:()=>now},(f,ms)=>schedule(f,ms,true),clear,(f,ms)=>schedule(f,ms,false),clear,()=>({open:async()=>0,save:(...args)=>saves.push(args)}),()=>{},()=>({}),formatTime,createAutoAdvance,()=>({autoAdvance:true,countdown:10,volume:1,muted:false,speed:1}),()=>{},()=>Promise.resolve(true),()=>()=>{},[.75,1,1.25,1.5,2],()=>({configure(){}}));
   await Promise.resolve();video.emit('loadedmetadata');
-  return {els,video,tick,saves,enter(t=1110){video.currentTime=t;video.emit('timeupdate')},move(){els.stage.emit('pointermove')},
+  return {win,els,video,tick,saves,enter(t=1110){video.currentTime=t;video.emit('timeupdate')},move(){els.stage.emit('pointermove')},
     count(){return els['next-countdown'].textContent},visible(){return !els['next-countdown'].hidden},
     requests(){return messages.filter(x=>x==='next-episode-request').length},
     end(){video.currentTime=1200;video.ended=true;video.pause();video.emit('ended')},
@@ -92,4 +92,21 @@ test('Back and Forward switch the ready player without replacing the frame', asy
     assert.equal(sent.at(-1).next,index===0);
   }
   assert.equal(sent.length,4);
+});
+
+test('manual pause survives reconnect and a later video retry', async () => {
+  const {win,video,els,tick}=await fixture();
+  win.emit('offline');
+  els.play.click();
+  assert.equal(video.paused,true);
+  win.emit('online');
+  assert.equal(video.paused,true);
+  video.error={code:2};
+  video.emit('error');
+  tick(1000);
+  video.error=null;
+  video.emit('loadedmetadata');
+  assert.equal(video.paused,true);
+  els.play.click();
+  assert.equal(video.paused,false);
 });

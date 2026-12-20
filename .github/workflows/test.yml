@@ -6,6 +6,54 @@ on:
 permissions:
   contents: read
 jobs:
+  inspect-player:
+    if: github.event_name == 'push' && github.event.before == '4ded5e0b44e933005cf401d91ae254b375fa095b'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: |
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright-core';
+          import {listEpisodes} from './tools/scraping/sources/anime-slayer.mjs';
+          const browser=await chromium.launch({channel:'chrome',chromiumSandbox:true,env:{HOME:process.env.HOME,PATH:process.env.PATH}});
+          try {
+          for(const [slug,n] of [['Toaru-Anbu-no-Item',10],['Kyoufu-Collector',11]]){
+           const page=await browser.newPage({serviceWorkers:'block',acceptDownloads:false});
+           const url=(await listEpisodes({source_urls:{anime_slayer:'https://animeslayer.to/e/'+slug}},Date.now()+30000)).get(n);
+           const denied=new Set();
+           await page.context().route('**/*',r=>{
+            const q=r.request(),u=new URL(q.url());
+            if(u.origin!=='https://animeslayer.to'||q.method()!=='GET'||!['document','script','xhr','fetch'].includes(q.resourceType())){
+             if(!['image','font','stylesheet'].includes(q.resourceType()))denied.add(q.method()+' '+q.resourceType()+' '+u.hostname);
+             return r.abort();
+            }
+            return r.continue();
+           });
+           page.on('pageerror',err=>console.log('PLAYER error',err.name,err.message.replace(/https?:\S+/g,'URL').slice(0,80)));
+           page.on('response',res=>{if(res.request().resourceType()==='document')console.log('PLAYER doc',res.status(),new URL(res.url()).pathname.split('/').slice(0,3))});
+           await page.goto(url,{waitUntil:'domcontentloaded'});
+           await page.waitForTimeout(4000);
+           const buttons=page.locator('button[data-server]:visible');
+           console.log('PLAYER',n,await buttons.allTextContents());
+           for(let i=0;i<Math.min(await buttons.count(),6);i++){
+            const b=buttons.nth(i);
+            console.log('PLAYER server',(await b.textContent()).trim().slice(0,25));
+            await b.evaluate(el=>el.click());await page.waitForTimeout(3000);
+            const f=page.frameLocator('#video-player');
+            console.log('PLAYER frame',JSON.stringify(await f.locator('body').evaluate(el=>({text:el.innerText.slice(0,120).replace(/https?:\S+/g,'URL'),media:[...el.querySelectorAll('video,source')].map(v=>[v.tagName,v.src.split(':')[0],v.src.startsWith('https:')?new URL(v.src).hostname:'',v.getAttributeNames()]),buttons:[...el.querySelectorAll('button')].slice(0,5).map(b=>b.className)}),undefined,{timeout:3000}).catch(()=>null)));
+           }
+           console.log('PLAYER denied',JSON.stringify([...denied].slice(0,20)));
+           await page.close();
+          }
+          }finally{await browser.close()}
+          JS
   test:
     runs-on: ubuntu-24.04
     services:

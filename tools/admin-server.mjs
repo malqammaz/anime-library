@@ -3,12 +3,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { callRpc } from '../supabase-client.js';
 import { workflowDatabase } from './scraping/catalog/catalog-database.mjs';
-import { providers, source } from './scraping/sources/providers.mjs';
+import { names, parseSettings, parseSources } from './admin/validation.mjs';
 
 const database = workflowDatabase();
 const apiKey = process.env.SUPABASE_CATALOG_SECRET;
 const origin = 'http://127.0.0.1:4317';
-const names = Object.keys(providers);
 
 createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -56,42 +55,14 @@ createServer(async (req, res) => {
         if (episode != null && (!Number.isSafeInteger(episode) || episode < 1)) return json(400, {});
         return json(runOne(row.catalogId, episode) ? 202 : 409, {});
       }
-      const { status, total_episodes, next_episode_at, series, sync_enabled, provider_options } =
-        settings;
-      if (
-        !['airing', 'completed', 'paused'].includes(status) ||
-        typeof sync_enabled !== 'boolean' ||
-        typeof series !== 'string' ||
-        series.length > 100 ||
-        (total_episodes !== null &&
-          (!Number.isInteger(total_episodes) || total_episodes < 1 || total_episodes > 10000)) ||
-        (next_episode_at && !Number.isFinite(Date.parse(next_episode_at)))
-      )
-        return json(400, {});
-      const options = { ...row.provider_options };
-      for (const name of names) {
-        const { enabled, priority } = provider_options[name];
-        if (typeof enabled !== 'boolean' || ![1, 2].includes(priority)) return json(400, {});
-        options[name] = { enabled, priority };
-      }
-      Object.assign(row, {
-        status,
-        total_episodes,
-        next_episode_at,
-        series,
-        sync_enabled,
-        provider_options: options,
-      });
+      const parsed = parseSettings(settings, row.provider_options);
+      if (!parsed) return json(400, {});
+      Object.assign(row, parsed);
       await database.save({ anime: [row] }, revision);
       return json(200, {});
     }
-    const changes = {};
-    for (const name of names) {
-      const value = urls[name].trim();
-      if (value && !source({ source_urls: { [name]: value } }, name)) return json(400, { error: name });
-      changes[name] = value || null;
-    }
-    if (id === null && !Object.values(changes).some(Boolean)) return json(400, { error: 'URL' });
+    const { changes, error } = parseSources(id, urls);
+    if (error) return json(400, { error });
     const result = await callRpc(
       'edit_anime_sources',
       {

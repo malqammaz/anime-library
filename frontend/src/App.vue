@@ -4,6 +4,7 @@ import UiIcon from './components/UiIcon.vue';
 import { moveFocus } from './composables/useDirectionalFocus.js';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
+import { useEpisodeAlerts } from './composables/useEpisodeAlerts.js';
 import { useCatalog } from './composables/useCatalog.ts';
 import { useWatchHistory } from './composables/useWatchHistory.js';
 import { useEpisodePlayer } from './composables/useEpisodePlayer.js';
@@ -126,25 +127,8 @@ const refreshAll = (force = false) => {
 };
 const onFocus = () => { refreshAll(); if (currentRoute.name !== 'episode') void loadCatalog(); };
 const reconnect = () => { refreshAll(true); if (currentRoute.name !== 'episode' || catalogError.value) void loadCatalog(true); };
-let poll;
-let lastOrder;
-watch(library, (value) => {
-  if (!value.anime.length) return;
-  const entries = value.anime.flatMap(show=>show.episodes.filter(e=>e.addedOrder).map(e=>({show,e})));
-  const fresh = entries.filter(({e})=>e.addedOrder>lastOrder);
-  lastOrder = Math.max(lastOrder||0,...entries.map(({e})=>e.addedOrder));
-  if (fresh.length && localStorage.getItem('episode-alerts')==='yes' && window.Notification?.permission==='granted') {
-    const body = [...new Set(fresh.map(({show})=>show.title))].slice(0,4).join('، ');
-    const title = 'حلقات جديدة: '+fresh.length;
-    if (navigator.serviceWorker?.controller) {
-      navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:'new-episodes'})).catch(()=>{});
-    } else {
-      try { new Notification(title,{body}); } catch { /* unsupported */ }
-    }
-  }
-},{immediate:true});
+useEpisodeAlerts(library, currentRoute, loadCatalog);
 onMounted(async () => {
-  poll=setInterval(()=>{ if(currentRoute.name!=='episode') void loadCatalog(); }, 300000);
   window.addEventListener('message', handlePlayerMessage);
   window.addEventListener('focus', onFocus);
   window.addEventListener('online', reconnect);
@@ -152,7 +136,6 @@ onMounted(async () => {
   await loadCatalog();
 });
 onUnmounted(() => {
-  clearInterval(poll);
   window.removeEventListener('beforeinstallprompt', captureInstall);
   window.removeEventListener('appinstalled', markInstalled);
   window.removeEventListener('message', handlePlayerMessage);

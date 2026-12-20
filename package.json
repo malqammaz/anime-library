@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:sync": "node --test tools/scraping/tests/*.test.mjs",
     "sync": "node tools/scraping/sync-library.mjs"
   },
   "engines": {

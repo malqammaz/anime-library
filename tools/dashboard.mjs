@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { missing } from './scraping/plan.mjs';
 import { source, providers } from './scraping/sources/providers.mjs';
-import { releaseStorage } from './scraping/mirror/video-mirror.mjs';
+import { releaseStorage } from './scraping/mirror/release-storage.mjs';
 
 const repo = 'malqammaz/anime-library';
 let job = null;

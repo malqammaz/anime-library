@@ -29,6 +29,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
         player: fileURLToPath(new URL('./video-player.html', import.meta.url)),
       },
     },

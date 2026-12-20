@@ -32,10 +32,10 @@ export function mergeCollected(library, collected) {
     for (const episode of data.episodes) {
       const number = numberOf(episode.number);
       const hasLinks = !episode.error && Array.isArray(episode.links) && episode.links.length > 0;
+      if (!hasLinks) continue;
       let old = show.episodes.find(e => numberOf(e.number) === number);
       if (!old) { old = {number, title: episode.title || `الحلقة ${number}`, links: []}; show.episodes.push(old); counts.addedEpisodes++; }
-      else if (hasLinks) counts.updatedEpisodes++;
-      if (!hasLinks) continue;
+      else counts.updatedEpisodes++;
       if (!old.title || /^مشاهدة(?: الحلقة)?$/.test(old.title.trim())) old.title = `الحلقة ${number}`;
       if (!Array.isArray(old.links)) throw new Error('Invalid stored episode links');
       const links = new Map(old.links.filter(link => link.source !== 'yalanime').map(link => [link.url, link]));

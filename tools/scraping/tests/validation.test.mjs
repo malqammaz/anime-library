@@ -56,7 +56,7 @@ test('a concurrent source edit prevents stale results from being written on retr
     },
   };
   const result = await saveCollected(
-    [{ title: 'A', catalogId: 1, episodes: [{ number: 1 }], originalUrl: 'first' }],
+    [{ title: 'A', catalogId: 1, episodes: [{ number: 1, links: [{url:'https://example.org/1'}] }], originalUrl: 'first' }],
     database,
   );
   assert.equal(result.unchanged, true);

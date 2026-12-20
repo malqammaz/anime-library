@@ -1,3 +1,6 @@
+import { inspectInventory } from './mirror/inventory.mjs';
+import { checkpointDatabase } from './catalog/checkpoint.mjs';
+import { workflowRpc } from './catalog/catalog-database.mjs';
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { source as configuredUrl } from './sources/providers.mjs';
@@ -24,7 +27,9 @@ export async function main() {
   if (!(limit > 0)) throw new Error('Invalid --limit');
   const token = process.env.GITHUB_TOKEN;
   const database = dryRun ? createCatalogDatabase() : workflowDatabase();
-  const { document: library } = await loadWorkflowCatalog(database);
+  const initial = await loadWorkflowCatalog(database);
+  const library = initial.document;
+  const checkpoints = checkpointDatabase(database, initial, body => workflowRpc('sync_checkpoint', body));
   if (library.anime.some((show) => !Object.hasOwn(show, 'source_urls')))
     throw Error('Migrate source_urls before syncing');
   const started = Date.now();
@@ -32,31 +37,42 @@ export async function main() {
   const storage =
     !dryRun && process.env.ENABLE_VIDEO_MIRROR === 'true' ? releaseStorage(REPOSITORY, token) : null;
   let assets, uploaded;
+  const repairs = [];
   if (storage) {
     try {
       assets = await storage.list();
-      uploaded = uploadedVideos(assets);
+      const {valid, report} = inspectInventory(assets, library);
+      uploaded = uploadedVideos([...valid.values()]);
+      for (const item of report.missing) {
+        const show = library.anime.find(a => a.catalogId === item.catalogId);
+        if (show.sync_enabled !== false && show.status !== 'paused')
+          repairs.push({anime_id:item.catalogId, episode:item.episode, repair:true});
+      }
     } catch (error) {
       console.warn(`Could not check GitHub uploads before collection: ${error.message}`);
     }
   }
   const target = process.env.SYNC_ANIME_ID;
+  const requests = dryRun || target || limitArg ? [] : await workflowRpc('sync_operations', {});
+  const tasks = target ? [] : [...requests, ...repairs];
   const only = Number(process.env.SYNC_EPISODE || 0);
   if (only && !target) throw Error('Episode requires a catalog ID');
   const eligible = library.anime
-    .filter((show) => due(show, started, target))
+    .filter((show) => due(show, started, target) || tasks.some(r => r.anime_id === show.catalogId || (r.anime_id == null && show.sync_enabled !== false && show.status !== 'paused')))
     .sort((a, b) => (Date.parse(a.last_synced_at) || 0) - (Date.parse(b.last_synced_at) || 0))
     .slice(0, limit);
   const ids = new Set(eligible.map((show) => show.catalogId));
   const { collected, failures, skipped, saved } = await collectCatalog(eligible, {
-    database: dryRun ? null : database,
+    database: dryRun ? null : checkpoints,
     deadline,
     uploaded,
+    requests,
     only,
     force: Boolean(target || settings.retryBlocked),
     mirrorEnabled: Boolean(storage),
   });
-  const merged = mergeCollected(library, collected);
+  const merged = dryRun ? mergeCollected(library, collected)
+    : {library: (await checkpoints.load()).document};
   if (dryRun) Object.assign(saved, merged.counts);
   await summary([
     '## Catalog',
@@ -82,7 +98,9 @@ export async function main() {
         console.log,
         mirrorIssues,
       );
+      assets ??= await storage.list();
       videos = await prepareVideos(staged, {
+        requests: tasks.filter(r => !r.repair || ids.has(r.anime_id)),
         fallback: { index, download: downloadFallback },
         storage,
         assets,
@@ -94,7 +112,7 @@ export async function main() {
       mirrorIssues.push({ error: error.message });
     }
     if (videos) {
-      await saveCollected([], database, (current) => {
+      await saveCollected([], checkpoints, (current) => {
         videos.apply(current);
         for (const row of current.anime) {
           if (!ids.has(row.catalogId)) continue;
@@ -119,7 +137,14 @@ export async function main() {
         `::warning::Video mirror reported ${mirrorIssues.length} issues. See the job summary.`,
       );
   }
+  const inventory = assets ? inspectInventory(assets, (await checkpoints.load()).document).report : null;
+  if (inventory?.invalid.length) mirrorIssues.push({error:'Invalid release files: ' + inventory.invalid.length});
+  for (const item of [...failures, ...mirrorIssues])
+    item.error = String(item.error).replace(/https?:\/\/\S+/g, '[URL]').slice(0, 240);
   const report = {
+    run: process.env.GITHUB_RUN_ID,
+    inventory,
+    status: failures.length || mirrorIssues.length ? (collected.length || videos?.linkedCount ? 'partial' : 'failed') : 'success',
     saved,
     extracted: collected.length,
     videoLinks: videos?.linkedCount,
@@ -128,8 +153,19 @@ export async function main() {
     mirrorIssues,
   };
   await writeFile('sync-report.json', JSON.stringify(report, null, 2) + '\n');
+  if (!dryRun) {
+    const issues = [...failures, ...mirrorIssues];
+    const finished = requests.filter(r => {
+      if (r.anime_id != null && !ids.has(r.anime_id)) return false;
+      if (r.episode != null && (!videos || inventory?.missing.some(m =>
+        m.catalogId === r.anime_id && Number(m.episode) === Number(r.episode)))) return false;
+      return !issues.some(i => r.anime_id == null || i.catalogId == null || i.catalogId === r.anime_id);
+    }).map(r => r.id);
+    await workflowRpc('sync_operations', {result: {...report, failures:failures.slice(0,60),
+      mirrorIssues:mirrorIssues.slice(0,60), skipped:skipped.slice(0,60)}, finished});
+  }
   console.log(JSON.stringify(report, null, 2));
-  if (failures.length || (target && mirrorIssues.length)) process.exitCode = 1;
+  if (failures.length || mirrorIssues.length) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

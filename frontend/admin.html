@@ -41,6 +41,15 @@
 <section hidden id="library">
   <h1>إدارة المكتبة</h1>
   <p id="stats"></p>
+  <div class="bar actions">
+    <button id="create" class="primary">إضافة أنمي</button>
+    <button id="sync">طلب مزامنة الكل</button>
+    <button id="backup">نسخ بيانات المكتبة</button>
+  </div>
+  <p>تنفّذ المزامنة التالية الطلبات المعلّقة. للتشغيل الآن افتح
+    <a href="https://github.com/malqammaz/anime-library/actions/workflows/sync-library.yml" target="_blank" rel="noopener">GitHub Actions</a> واختر Run workflow على main.</p>
+  <details><summary>سجل المزامنة والتخزين</summary><div id="reports"></div></details>
+  <details><summary>النسخ الاحتياطية</summary><p>تشمل البيانات والروابط فقط. تستعيد العناصر الناقصة دون استبدال الموجود. قد تحتاج ملفات الفيديو المحذوفة إلى إعادة تنزيل.</p><div id="backups"></div></details>
   <div class="bar"><input type="search" aria-label="بحث" placeholder="ابحث باسم الأنمي"><button id="refresh">تحديث</button></div>
   <div id="list"></div>
 </section>
@@ -52,6 +61,16 @@
   <p>ستحذف المزامنة التالية ملفات الفيديو غير المشتركة من GitHub Releases.</p>
   <label>اكتب <strong></strong> للتأكيد<input id="phrase" autocomplete="off"></label>
   <div class="bar"><button id="cancel">إلغاء</button><button class="primary" disabled id="confirm">تأكيد الحذف</button></div>
+</dialog>
+<dialog id="editor" aria-labelledby="heading">
+  <form id="edit">
+    <h2 id="heading"></h2>
+    <label>اسم الأنمي<input id="name" dir="auto" required maxlength="250"></label>
+    <p>أضف رابطًا واحدًا على الأقل. امسح الرابط لتعطيل المصدر.</p>
+    <label>Yalanime<input type="url" dir="ltr" id="yalanime" placeholder="https://yalanime.com/anime/…"></label>
+    <label>Anime Slayer<input type="url" dir="ltr" id="anime_slayer" placeholder="https://animeslayer.to/e/…"></label>
+    <div class="bar"><button type="button" id="dismiss">إلغاء</button><button class="primary">حفظ</button></div>
+  </form>
 </dialog>
 <script type="module" src="./admin.js"></script>
 <script type="module" src="./recovery.js"></script>

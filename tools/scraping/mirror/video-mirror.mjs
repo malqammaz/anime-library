@@ -1,3 +1,5 @@
+import { retry } from '../plan.mjs';
+import { inspectInventory, requested } from './inventory.mjs';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -13,14 +15,14 @@ import { assetPattern, episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { releaseStorage } from './release-storage.mjs';
 const linkType = 'github-video';
-function latestEpisodes(library, limit, only) {
+function latestEpisodes(library, limit, only, requests = []) {
   const entries = new Map();
   for (const show of library.anime) {
     const key = assetKey(show);
     if (!key) continue;
     const latest = [...(show.episodes ?? [])]
       .sort((a, b) => numberOf(b.number) - numberOf(a.number))
-      .slice(0, only ? Infinity : limit);
+      .filter((episode, i) => only || i < limit || requested(requests, show, episode));
     for (const episode of latest) {
       if (only && numberOf(episode.number) !== only) continue;
       entries.set(episodeAssetKey(key, episode.number), { show, episode });
@@ -39,20 +41,29 @@ export async function prepareVideos(
     settings = readSettings(),
     download = downloadMega,
     fallback,
+    requests = [],
     log = console.log,
   },
 ) {
-  const episodes = latestEpisodes(library, settings.episodesPerAnime, settings.only);
+  const episodes = latestEpisodes(library, settings.episodesPerAnime, settings.only, requests);
   const blocked = new Map();
   log(`[Video mirror] Checking existing GitHub assets for ${episodes.size} episodes`);
   const assets = listedAssets ?? (await storage.list());
-  const available = uploadedVideos(assets);
+  const { valid } = inspectInventory(assets, library);
+  const available = uploadedVideos([...valid.values()]);
+  const replacements = new Set();
+  const preferred = new Map();
+  for (const [key, { show, episode }] of episodes) {
+    const existing = episode.links.map(l => valid.get(l.url)).find(Boolean);
+    if (existing) available.set(key, existing);
+    if (requested(requests.filter(r => !r.repair), show, episode)) replacements.add(key);
+  }
 
   async function processEpisode([key, { show, episode }], position) {
     const title = String(show.title ?? show.catalogId).replace(/[\r\n]/g, ' ');
     const progress = (message) =>
       log(`[Video ${position}/${episodes.size}] ${title}, episode ${episode.number}: ${message}`);
-    if (available.has(key)) {
+    if (available.has(key) && !replacements.has(key)) {
       progress('Already on GitHub, skipping download');
       return;
     }
@@ -60,16 +71,20 @@ export async function prepareVideos(
       source(show, 'yalanime') && episode.links.map((link) => megaLink(link.url)).find(Boolean);
     const alternate = fallback?.index.get(show.catalogId)?.get(numberOf(episode.number));
     const fingerprint = url && createHash('sha256').update(url).digest('hex');
-    const skip = url && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
+    const skip = url && !replacements.has(key) && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
     let directory;
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
       let file;
       const options = show.provider_options;
-      const preferSlayer =
-        alternate && (options?.anime_slayer?.priority ?? 2) < (options?.yalanime?.priority ?? 1);
+      const manual = options?.anime_slayer?.priority != null || options?.yalanime?.priority != null;
+      const preferSlayer = alternate && (manual
+        ? (options?.anime_slayer?.priority ?? 2) < (options?.yalanime?.priority ?? 1)
+        : (preferred.get(show.catalogId) ?? show.last_video_source) === 'anime_slayer');
+      let used = 'yalanime';
       if (preferSlayer) {
         try {
+          used = 'anime_slayer';
           file = await fallback.download(
             alternate,
             numberOf(episode.number),
@@ -90,7 +105,8 @@ export async function prepareVideos(
       if (!file && url && !skip) {
         progress('Downloading from MEGA');
         try {
-          file = await download(url, directory, deadline, progress, settings.downloadMinutes);
+          used = 'yalanime';
+          file = await retry(() => download(url, directory, deadline, progress, settings.downloadMinutes), deadline);
         } catch (error) {
           if (/\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
           if (!alternate || preferSlayer) throw error;
@@ -108,6 +124,7 @@ export async function prepareVideos(
             progress('Trying a different MEGA file from Anime Slayer');
             return download(other, directory, end, progress, settings.downloadMinutes);
           };
+          used = 'anime_slayer';
           file = await fallback.download(
             alternate,
             numberOf(episode.number),
@@ -126,6 +143,7 @@ export async function prepareVideos(
       }
       const { path, extension } = file;
       const { size, digest } = await inspectVideo(path);
+      preferred.set(show.catalogId, used);
       const duplicate = assets.find(
         (a) =>
           a.state === 'uploaded' && a.digest === digest && a.size === size && assetPattern.test(a.name),
@@ -134,7 +152,8 @@ export async function prepareVideos(
         available.set(key, duplicate);
         return;
       }
-      const name = key + extension;
+      // Keep a working copy until its validated replacement has been committed.
+      const name = (available.has(key) || assets.some(a => a.name === key + extension && a.state === 'uploaded') ? episodeAssetKey(key + ':' + digest, episode.number) : key) + extension;
       for (const asset of assets.filter((asset) => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);
       }
@@ -163,14 +182,13 @@ export async function prepareVideos(
     }
   }
 
-  const queue = [...episodes].filter(
-    ([, { episode }]) =>
-      !episode.links.some(
-        (l) =>
-          l.type === linkType &&
-          assets.some((asset) => asset.state === 'uploaded' && asset.browser_download_url === l.url),
-      ),
-  );
+  const queue = [...episodes].filter(([key]) => replacements.has(key) || !available.has(key));
+  for (const request of requests) {
+    if (request.episode != null && ![...episodes.values()].some(({show, episode}) =>
+        requested([request], show, episode))) {
+      failures.push({catalogId: request.anime_id, episode: request.episode, error: 'Requested episode unavailable'});
+    }
+  }
   let position = 0;
   async function worker() {
     while (position < queue.length && Date.now() < deadline) {
@@ -218,10 +236,14 @@ export async function prepareVideos(
         current,
         settings.episodesPerAnime,
         settings.only,
+        requests,
       )) {
         if (!unchanged(show)) continue;
+        if (preferred.has(show.catalogId)) show.last_video_source = preferred.get(show.catalogId);
         const asset = available.get(key);
         if (!asset) {
+          const alternatives = episode.links.filter(link => link.type !== linkType);
+          if (alternatives.length) episode.links = alternatives;
           const fingerprint = blocked.get(key);
           if (fingerprint) episode.blockedMirrorSource = fingerprint;
           continue;

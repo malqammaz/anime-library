@@ -145,6 +145,7 @@ export function createEpisodeProgress(onSaved: (key: string, record: PlaybackRec
       void flush(current);
     },
     retry() {
+      void flushPendingProgress();
       if (current) void flush(current);
     },
   };

@@ -5,7 +5,7 @@ import { saveCollected } from './save-collected.mjs';
 
 export async function collectCatalog(
   eligible,
-  { database, deadline, uploaded, only, force, mirrorEnabled, collect = collectShow },
+  { database, deadline, uploaded, only, force, mirrorEnabled, requests = [], collect = collectShow },
 ) {
   const collected = [],
     failures = [],
@@ -33,6 +33,7 @@ export async function collectCatalog(
               uploaded,
               only,
               force,
+              refresh: requests.filter(r => r.anime_id === show.catalogId && r.episode != null).map(r => Number(r.episode)),
             }),
           deadline,
         );
@@ -47,7 +48,7 @@ export async function collectCatalog(
         issue = error.message.match(/HTTP [0-9]{3}/)?.[0] || 'Collection failed';
         console.warn('Collection failed for #' + show.catalogId, issue);
       }
-      if (issue) failures.push({ title: show.title, error: issue });
+      if (issue) failures.push({ catalogId: show.catalogId, title: show.title, error: issue });
       if (database) {
         pendingSave = pendingSave.then(() =>
           saveCollected(result ? [result] : [], database, (latest) => {
@@ -64,7 +65,7 @@ export async function collectCatalog(
     }
   }
   await Promise.all([worker(), worker()]);
-  if (cursor < queue.length) failures.push({ error: 'Time limit reached; saved completed series' });
+  for (const show of queue.slice(cursor)) failures.push({ catalogId: show.catalogId, title: show.title, error: 'Collection deadline reached' });
 
   return { collected, failures, skipped, saved };
 }

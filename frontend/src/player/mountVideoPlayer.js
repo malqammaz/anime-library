@@ -227,7 +227,9 @@ export function mountVideoPlayer() {
     if (current?.closest?.('.player-panel')) return;
     if (current === $('volume') && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     if (event.code === 'Space' && current?.tagName === 'BUTTON' && current !== $('play')) return;
-    if (event.code === 'Space') {
+    if (['Enter', 'MediaPlayPause'].includes(event.key) && current === stage) {
+      if (!event.repeat) $('play').click();
+    } else if (event.code === 'Space') {
       if (!event.repeat) $('play').click();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       seek(video.currentTime + (event.key === 'ArrowRight' ? 5 : -5));
@@ -246,7 +248,7 @@ export function mountVideoPlayer() {
       ].filter((control) => control && !control.disabled && !control.hidden);
       const index = options.indexOf(current);
       const offset = event.key === 'ArrowUp' ? -1 : 1;
-      (index < 0 ? $('play') : options[index + offset])?.focus();
+      (index < 0 ? $('play') : options[(index + offset + options.length) % options.length])?.focus();
     } else return;
     event.preventDefault();
   });
@@ -263,6 +265,8 @@ export function mountVideoPlayer() {
   ]) {
     video.addEventListener(event, update);
   }
+  let retryEvents;
+  let pendingResume = false;
   function recover() {
     clearTimeout(recoveryTimer);
     if (!video.src || !video.error) return;
@@ -283,13 +287,16 @@ export function mountVideoPlayer() {
       attempts++;
       const next=attempts>=2 && alternatives.length ? alternatives.shift() : original;
       loadingVideo=true;
+      pendingResume=false;
+      retryEvents?.abort();
+      retryEvents=new AbortController();
       video.addEventListener('loadedmetadata',()=>{
         if(token!==loadToken) return;
         if(resumeAt>0 && resumeAt<video.duration) video.currentTime=resumeAt;
         loadingVideo=false;
         $('status').textContent='';
         video.play().catch(()=>{$('status').textContent='اضغط تشغيل';});
-      },{once:true});
+      },{once:true,signal:retryEvents.signal});
       video.src=next;
     },attempts===0?1000:2500);
   }
@@ -300,6 +307,16 @@ export function mountVideoPlayer() {
   video.controls = false;
   update();
   stage.focus();
+  window.addEventListener('offline', () => {
+    pendingResume = !video.paused && !video.ended;
+    savePosition();
+  });
+  window.addEventListener('online', () => {
+    if (pendingResume && !video.error && !video.ended) {
+      pendingResume = false;
+      video.play().catch(() => { $('status').textContent = 'اضغط تشغيل لاستئناف الحلقة'; });
+    }
+  });
   function savePosition() {
     if (!loadingVideo && video.readyState >= 1) progress.save(video.currentTime, video.duration);
   }
@@ -325,6 +342,8 @@ export function mountVideoPlayer() {
 
   async function loadVideo(asset, key) {
     clearTimeout(recoveryTimer);
+    retryEvents?.abort();
+    pendingResume = false;
     attempts=0;
     const token = ++loadToken;
     loadingVideo = true;

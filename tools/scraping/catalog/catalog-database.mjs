@@ -14,3 +14,10 @@ export async function loadWorkflowCatalog(database) {
   }
   return record;
 }
+
+import {callRpc} from '../../../supabase-client.js';
+export function workflowRpc(name, body) {
+  const apiKey = process.env.SUPABASE_CATALOG_SECRET;
+  if (!apiKey) throw Error('Missing catalog credentials');
+  return callRpc(name, body, {apiKey, token: apiKey.startsWith('eyJ') ? apiKey : undefined, timeout: 30000});
+}

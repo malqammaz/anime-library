@@ -54,7 +54,7 @@ export async function fetchPage(raw, options = {}) {
   throw new Error('Too many redirects');
 }
 
-export async function collectShow(show, { deadline, fetchHtml = fetchPage, uploaded, only, force }) {
+export async function collectShow(show, { deadline, fetchHtml = fetchPage, uploaded, only, force, refresh = [] }) {
   const pageUrl = allowedPage(configuredUrl(show, 'yalanime'));
   const response = await fetchHtml(pageUrl.href, {
     signal: AbortSignal.timeout(Math.min(30000, Math.max(1, deadline - Date.now()))),
@@ -67,13 +67,20 @@ export async function collectShow(show, { deadline, fetchHtml = fetchPage, uploa
   }
   const key = pageKey(pageUrl.href);
   const known = new Set(
-    show.episodes?.filter((e) => e.links?.length && !e.blockedMirrorSource).map((e) => Number(e.number)),
+    show.episodes?.filter((e) => e.links?.length && !e.blockedMirrorSource && !uploaded).map((e) => Number(e.number)),
   );
   const isUploaded = (number) =>
     only
       ? Number(number) !== only
-      : !force && (uploaded?.has(episodeAssetKey(key, number)) || known.has(Number(number)));
+      : !force && !refresh.includes(Number(number)) && (uploaded?.has(episodeAssetKey(key, number)) || known.has(Number(number)));
   const result = await collectEpisodes(doc, base, fetchHtml, isUploaded, deadline);
+  // Relink already uploaded assets when a catalog row was removed.
+  const stored = new Set((show.episodes ?? []).map(e => Number(e.number)));
+  for (const episode of result.episodes ?? []) {
+    if (!episode.alreadyUploaded || stored.has(Number(episode.number))) continue;
+    const file = uploaded?.get(episodeAssetKey(key, episode.number));
+    if (file?.browser_download_url) episode.links = [{type:'github-video', url:file.browser_download_url, label:'تحميل من GitHub'}];
+  }
   if (only) result.episodes = result.episodes?.filter((e) => Number(e.number) === only);
   if (result.error || !result.episodes?.length)
     throw new Error(result.error || 'No episodes discovered');

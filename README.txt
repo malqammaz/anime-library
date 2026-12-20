@@ -101,3 +101,16 @@ V4 performance: run supabase/catalog-revision.sql in the Supabase SQL Editor to 
 - tools/admin-server.mjs لمسارات لوحة التحكم وtools/admin/validation.mjs للتحقق من المدخلات.
 - في frontend/src تجد مراقبة الحلقات في composables/useEpisodeAlerts.js وإيماءات الفيديو في player/videoGestures.js.
 - بعد npm ci وnpm ci --prefix frontend شغّل npm run test:sync وnode --test tools/*.test.mjs. لفحص الواجهة شغّل npm run lint وnpm run typecheck وnpm run build من مجلد frontend.
+
+
+Library operations
+Apply supabase/library-operations.sql after multiple-source-urls, delete-anime,
+delete-episode and pages-admin. Deploy the matching workflow and frontend together.
+Only the library owner can edit titles and URLs, queue sync or replacement requests,
+and back up or restore missing records. Backups contain catalog rows and links,
+not media files, auth users or viewing history. Restore never overwrites existing rows.
+Requests run at the next full sync (03:17 and 15:17 Asia/Amman), or start Sync anime
+library manually on main. No repository credentials are shipped to the admin page.
+Failed requests remain queued. See the ten latest reports on admin.html and the
+sync-report artifact in Actions. Inventory compares release metadata with links,
+without downloading every existing video. Unreferenced files are reported for review.

@@ -12,15 +12,24 @@ export function useEpisodePlayer({ anime, episode, route, busy, watched, syncHis
   const router = useRouter();
   const frame = ref(null);
   const playerUrl = ref('');
-  let pendingEpisode;
+  let readyFrame;
   let advancing = false;
 
   watch(
     episode,
     (item) => {
-      if (item && item === pendingEpisode) return;
       const asset = item?.links.map(assetOf).find(Boolean);
       const hasNext = Boolean(anime.value?.episodes[route.value.ei + 1]);
+      // One path for router links, Back/Forward, automatic advance and the episode picker.
+      if (asset && readyFrame && readyFrame === frame.value?.contentWindow) {
+        const config = configuration(anime.value, item, route.value.ei);
+        readyFrame.postMessage({
+          type: 'play-next-episode', asset, next: hasNext, progress: config.key,
+          title: anime.value.title + ' · ' + item.title, configuration: config,
+        }, location.origin);
+        return;
+      }
+      readyFrame = undefined;
       playerUrl.value = asset
         ? import.meta.env.BASE_URL +
           'video-player.html?' +
@@ -52,29 +61,15 @@ export function useEpisodePlayer({ anime, episode, route, busy, watched, syncHis
     const target = show.episodes[position];
     if (!target) return;
     const asset = target.links.map(assetOf).find(Boolean);
-    if (asset) pendingEpisode = target;
-    try {
-      if (!asset && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      await router.push(episodeHref(show, ai, target, position));
-      if (asset && episode.value === target && event.source === frame.value?.contentWindow)
-        event.source.postMessage(
-          {
-            type: 'play-next-episode',
-            asset,
-            next: Boolean(show.episodes[position + 1]),
-            progress: progressKey(show, target, episodeKey),
-            title: show.title + ' · ' + target.title,
-            configuration: configuration(show, target, position),
-          },
-          location.origin,
-        );
-    } finally {
-      pendingEpisode = undefined;
-    }
+    if (!asset && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    if (event.source !== frame.value?.contentWindow || anime.value !== show) return;
+    const failed = await router.push(episodeHref(show, ai, target, position));
+    if (failed) event.source.postMessage({ type: 'next-episode-error' }, location.origin);
   }
   async function playerMessage(event) {
     if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return;
     if (event.data?.type === 'player-ready' && episode.value) {
+      readyFrame = event.source;
       event.source.postMessage(
         {
           type: 'player-configuration',
@@ -116,36 +111,11 @@ export function useEpisodePlayer({ anime, episode, route, busy, watched, syncHis
     const next = show?.episodes[ei + 1];
     if (!current || !next) return;
     const identity = watchIdentity(show, current);
-    const failure = () => event.source.postMessage({ type: 'next-episode-error' }, location.origin);
     advancing = true;
     try {
       if (!isEpisodeWatched(watched.value, show, current)) void syncHistory(identity, true);
-      if (episode.value !== current || event.source !== frame.value?.contentWindow) return;
-
-      const asset = next.links.map(assetOf).find(Boolean);
-      if (asset) pendingEpisode = next;
-      if (!asset && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-      if (episode.value !== current) return;
-      const navigationFailure = await router.push(episodeHref(show, ai, next, ei + 1));
-      if (navigationFailure && episode.value === current) {
-        failure();
-        return;
-      }
-      if (asset && episode.value === next && event.source === frame.value?.contentWindow) {
-        event.source.postMessage(
-          {
-            type: 'play-next-episode',
-            asset,
-            next: Boolean(show.episodes[ei + 2]),
-            progress: progressKey(show, next, episodeKey),
-            title: show.title + ' · ' + next.title,
-            configuration: configuration(show, next, ei + 1),
-          },
-          location.origin,
-        );
-      }
+      if (episode.value === current) await navigate(show, ai, ei + 1, event);
     } finally {
-      pendingEpisode = undefined;
       advancing = false;
     }
   }

@@ -57,7 +57,7 @@ test('same title cannot redirect a merge or overwrite provider edits', () => {
     source_urls: urls,
     episodes: [],
   }));
-  const result = { catalogId: 2, title: 'Same', originalUrl: base.href, episodes: [{ number: 3 }] };
+  const result = { catalogId: 2, title: 'Same', originalUrl: base.href, episodes: [{ number: 3, links: [{url: base.href}] }] };
   const { library } = mergeCollected({ anime }, [result]);
   assert.deepEqual(
     library.anime.map((a) => a.episodes.length),

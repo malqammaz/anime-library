@@ -232,6 +232,10 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
     }
   }
   await Promise.all([worker(), worker()]);
+  for (const show of queue) {
+    if (source(show, 'anime_slayer'))
+      issues.push({catalogId: show.catalogId, title: show.title, error: 'Anime Slayer indexing deadline reached'});
+  }
   log('Anime Slayer indexed ' + index.size + ' series');
   return index;
 }

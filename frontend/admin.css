@@ -33,3 +33,13 @@ select{flex:1}
 .danger{color:#ff9999;background:transparent;border-color:#73373b}
 @media(max-width:650px){article .bar{width:100%}.danger{width:100%}article .bar button:not(.danger){flex:1}}
 button.link{background:transparent;border:none;color:#ff9999;margin-top:.6rem}button.link:hover{text-decoration:underline}
+
+.actions{flex-wrap:wrap;margin-bottom:1rem}
+details{border:1px solid #36363c;border-radius:12px;padding:.8rem 1rem;margin-bottom:1rem;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:bold}
+#reports section{border-top:1px solid #36363c;margin-top:.8rem;padding-top:.8rem}
+#backups button{white-space:normal;margin:.4rem}
+#edit{padding:0;margin:0;border:none}
+#library a{color:#ff9999;text-decoration:underline}
+article .bar{max-width:100%}
+@media(max-width:650px){article .bar>*{min-width:0}.actions button{flex:auto}article div:first-child{flex-basis:100%}}

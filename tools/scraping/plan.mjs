@@ -18,7 +18,7 @@ export function due(show, now, target) {
   if (
     show.status === 'completed' &&
     show.episodes.length &&
-    (!show.total_episodes || show.episodes.length >= show.total_episodes)
+    show.total_episodes && show.episodes.length >= show.total_episodes
   )
     return false;
   return !(Date.parse(show.next_episode_at) > now && show.episodes.length);

@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   inspect-player:
-    if: github.event_name == 'push' && github.event.before == '4ded5e0b44e933005cf401d91ae254b375fa095b'
+    if: github.event_name == 'push' && github.event.before == '7e19d9602a20e8809989a421f0168114bbfa5dcf'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -40,16 +40,13 @@ jobs:
            page.on('response',res=>{if(res.request().resourceType()==='document')console.log('PLAYER doc',res.status(),new URL(res.url()).pathname.split('/').slice(0,3))});
            await page.goto(url,{waitUntil:'domcontentloaded'});
            await page.waitForTimeout(4000);
-           const buttons=page.locator('button[data-server]:visible');
-           console.log('PLAYER',n,await buttons.allTextContents());
-           for(let i=0;i<Math.min(await buttons.count(),6);i++){
-            const b=buttons.nth(i);
-            console.log('PLAYER server',(await b.textContent()).trim().slice(0,25));
-            await b.evaluate(el=>el.click());await page.waitForTimeout(3000);
-            const f=page.frameLocator('#video-player');
-            console.log('PLAYER frame',JSON.stringify(await f.locator('body').evaluate(el=>({text:el.innerText.slice(0,120).replace(/https?:\S+/g,'URL'),media:[...el.querySelectorAll('video,source')].map(v=>[v.tagName,v.src.split(':')[0],v.src.startsWith('https:')?new URL(v.src).hostname:'',v.getAttributeNames()]),buttons:[...el.querySelectorAll('button')].slice(0,5).map(b=>b.className)}),undefined,{timeout:3000}).catch(()=>null)));
-           }
-           console.log('PLAYER denied',JSON.stringify([...denied].slice(0,20)));
+           const b=page.locator('button[data-server]:visible').filter({hasText:/^\s*BLK\s*$/});
+           await b.evaluate(el=>el.click());
+           const raw=await page.frameLocator('#video-player').locator('video[src^="https://bkvideo.site/"]').first().getAttribute('src',{timeout:12000});
+           const u=new URL(raw);
+           if(u.origin!=='https://bkvideo.site'||u.username||u.password)throw Error('host');
+           const res=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+           console.log('PLAYER info',n,u.pathname.endsWith('.mp4'),res.status,res.headers.get('content-type'),res.headers.get('content-length'),res.headers.get('location')?new URL(res.headers.get('location'),u).hostname:'', (await res.body?.getReader().read())?.value?.slice(4,8).toString());
            await page.close();
           }
           }finally{await browser.close()}

@@ -25,6 +25,7 @@ export async function collectCatalog(
     while (cursor < queue.length && Date.now() < deadline - 30000) {
       const show = queue[cursor++];
       let result, issue;
+      const incomplete = [];
       try {
         result = await retry(
           () =>
@@ -38,17 +39,22 @@ export async function collectCatalog(
           deadline,
         );
         collected.push(result);
-        if (
-          result.truncated ||
-          result.paginationErrors?.length ||
-          result.episodes.some((e) => !e.alreadyUploaded && (e.error || !e.links?.length))
-        )
-          issue = 'Partial extraction';
+        for (const episode of result.episodes) {
+          if (episode.alreadyUploaded || (!episode.error && episode.links?.length)) continue;
+          incomplete.push({
+            catalogId: show.catalogId, title: show.title, episode: episode.number,
+            error: episode.error ? 'Yalanime: ' + String(episode.error).split('\n')[0].replace(/https?:\/\/\S+/g, '[URL]').slice(0,180)
+              : 'Yalanime: no playable links',
+          });
+        }
+        if (result.truncated || result.paginationErrors?.length) issue = 'Incomplete episode list';
+        else if (incomplete.length) issue = 'Partial extraction';
       } catch (error) {
         issue = error.message.match(/HTTP [0-9]{3}/)?.[0] || 'Collection failed';
         console.warn('Collection failed for #' + show.catalogId, issue);
       }
-      if (issue) failures.push({ catalogId: show.catalogId, title: show.title, error: issue });
+      failures.push(...incomplete);
+      if (issue && !incomplete.length) failures.push({ catalogId: show.catalogId, title: show.title, error: issue });
       if (database) {
         pendingSave = pendingSave.then(() =>
           saveCollected(result ? [result] : [], database, (latest) => {

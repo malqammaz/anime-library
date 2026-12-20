@@ -63,3 +63,33 @@ test('loading and title feedback work and duration is sent on save',async()=>{
 test('next video transition does not reuse the finished episode timer',async()=>{
   const a=await fixture();a.enter(1197);a.tick(3000);a.end();a.tick(7000);a.next();a.tick(15000);assert.equal(a.requests(),1);assert.equal(a.visible(),false);assert.equal(a.els.next.hidden,true);
 });
+
+
+test('Back and Forward switch the ready player without replacing the frame', async () => {
+  const code=readFileSync(new URL('../frontend/src/composables/useEpisodePlayer.js',import.meta.url),'utf8')
+    .replace(/^import .*;$/gm,'').replace('export function','function').replaceAll('import.meta.env.BASE_URL','"/"');
+  let change;
+  const origin='https://example.test';
+  const player=new Function('ref','watch','useRouter','progressKey','episodeKey','location',
+    code+'\nreturn useEpisodePlayer;')(value=>({value}),(item,callback)=>{change=callback;callback(item.value)},
+      ()=>({}),(_,item)=>String(item.number),()=>{},{origin});
+  const episodes=['a','b'].map((c,i)=>({title:c,number:i+1,links:[{
+    url:'https://github.com/malqammaz/anime-library/releases/download/episode-videos/episode-'+c.repeat(64)+'.mp4'
+  }]}));
+  const route={value:{ei:0}},episode={value:episodes[0]},anime={value:{title:'A',episodes}};
+  const {frame,playerUrl,playerMessage}=player({anime,episode,route});
+  const src=playerUrl.value;
+  const sent=[];
+  const target={postMessage(message){sent.push(message)}};
+  frame.value={contentWindow:target};
+  await playerMessage({origin,source:target,data:{type:'player-ready'}});
+  for (const index of [1,0,1]) {
+    route.value.ei=index;
+    episode.value=episodes[index];
+    change(episode.value);
+    assert.equal(playerUrl.value,src);
+    assert.equal(sent.at(-1).progress,String(index+1));
+    assert.equal(sent.at(-1).next,index===0);
+  }
+  assert.equal(sent.length,4);
+});

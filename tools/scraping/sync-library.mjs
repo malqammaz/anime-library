@@ -141,6 +141,14 @@ export async function main() {
   if (inventory?.invalid.length) mirrorIssues.push({error:'Invalid release files: ' + inventory.invalid.length});
   for (const item of [...failures, ...mirrorIssues])
     item.error = String(item.error).replace(/https?:\/\/\S+/g, '[URL]').slice(0, 240);
+  for (const request of requests) {
+    const show = library.anime.find(a => a.catalogId === request.anime_id);
+    if (!show) continue;
+    if ((!storage && request.episode != null) ||
+        (!configuredUrl(show, 'yalanime') && !(storage && configuredUrl(show, 'anime_slayer'))))
+      mirrorIssues.push({catalogId:show.catalogId, title:show.title, episode:request.episode,
+        error:'Request pending: no enabled source or video mirror'});
+  }
   const report = {
     run: process.env.GITHUB_RUN_ID,
     inventory,
@@ -171,6 +179,12 @@ export async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(async (error) => {
     console.error(error.message);
+    if (!process.argv.includes('--dry-run') && process.env.SUPABASE_CATALOG_SECRET) {
+      const report = {run:process.env.GITHUB_RUN_ID, status:'failed', mirrorIssues:[],
+        failures:[{error:String(error.message).replace(/https?:\/\/\S+/g, '[URL]').slice(0,240)}]};
+      await writeFile('sync-report.json', JSON.stringify(report, null, 2) + '\n').catch(() => {});
+      await workflowRpc('sync_operations',{result:report}).catch(() => console.warn('Report unavailable'));
+    }
     process.exitCode = 1;
     await summary(['## Sync stopped', ...issueLines([{ error: error.message }])]);
   });

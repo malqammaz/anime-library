@@ -19,6 +19,23 @@
   <label>البريد الإلكتروني<input dir="ltr" id="email" type="email" required autocomplete="username"></label>
   <label>كلمة المرور<input dir="ltr" id="password" type="password" required autocomplete="current-password"></label>
   <button class="primary">دخول</button>
+  <button type="button" class="link" id="forgot">نسيت كلمة المرور؟</button>
+</form>
+<form hidden id="recover">
+  <small>إدارة المكتبة</small>
+  <h1>استعادة كلمة المرور</h1>
+  <p>أدخل بريد حساب المكتبة ثم افتح رابط الاستعادة على الجهاز نفسه وفي المتصفح نفسه.</p>
+  <label>البريد الإلكتروني<input dir="ltr" id="address" type="email" required autocomplete="email"></label>
+  <button class="primary">إرسال رابط الاستعادة</button>
+  <button class="link back" type="button">العودة لتسجيل الدخول</button>
+</form>
+<form hidden id="reset">
+  <small>إدارة المكتبة</small>
+  <h1>كلمة مرور جديدة</h1>
+  <label>كلمة المرور الجديدة (٨ أحرف على الأقل)<input dir="ltr" id="newPass" type="password" minlength="8" required autocomplete="new-password"></label>
+  <label>تأكيد كلمة المرور<input dir="ltr" id="repeatPass" type="password" required autocomplete="new-password"></label>
+  <button class="primary">حفظ كلمة المرور</button>
+  <button class="link back" type="button">إلغاء</button>
 </form>
 <output role="status"></output>
 <section hidden id="library">
@@ -37,4 +54,5 @@
   <div class="bar"><button id="cancel">إلغاء</button><button class="primary" disabled id="confirm">تأكيد الحذف</button></div>
 </dialog>
 <script type="module" src="./admin.js"></script>
+<script type="module" src="./recovery.js"></script>
 </body></html>

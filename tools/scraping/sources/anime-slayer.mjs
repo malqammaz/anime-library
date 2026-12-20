@@ -14,35 +14,63 @@ const timeout = (deadline, max) => {
   return Math.min(left, max);
 };
 
-export async function listEpisodes(show, deadline, request = fetch) {
-  const configured = source(show, 'anime_slayer');
-  if (!configured) return new Map();
-  const path = configured.slice(site.length);
-  const get = async path => {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await request(site + path, {signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual'});
-      if (res.ok) return res;
-      await res.body?.cancel();
-      if (attempt || ![502, 503, 504].includes(res.status)) throw new Error('HTTP ' + res.status);
-      await wait(1500);
-    }
-  };
-  const html = await (await get(path)).text();
-  const heading = html.match(/<title>(.*?) - Anime Slayer/i)?.[1];
-  if (!heading) throw new Error('Missing catalog heading');
-  const list = html.match(/const episodesData\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ?? '';
+class CatalogError extends Error {
+  constructor(message, transient = false) {
+    super(message);
+    this.transient = transient;
+  }
+}
+
+function parseEpisodes(html, configured) {
+  // The page title is display metadata. Only use the configured page's episode array.
+  const list = html.match(/\b(?:const|let|var)\s+episodesData\s*=\s*\[([\s\S]*?)\]\s*(?:;|<\/script>|$)/i)?.[1];
+  if (list == null) {
+    if (/cf-chl-|<title[^>]*>\s*(?:Just a moment|Access denied|Captcha)/i.test(html))
+      throw new CatalogError('Access challenge instead of episode list');
+    throw new CatalogError('Missing episode list (' + html.length + ' characters)', true);
+  }
   const episodes = new Map();
   const fragments = new Set();
   for (const [entry] of list.matchAll(/\{[^{}]*\}/g)) {
-    const n = Number(entry.match(/title:\s*"الحلقة\s+(\d+)\s*"/)?.[1]);
-    const fragment = entry.match(/watchUrl:\s*"([\w-]+)"/)?.[1];
-    if (!n || !fragment) continue;
-    if (episodes.has(n) || fragments.has(fragment)) throw new Error('Ambiguous Anime Slayer episodes');
+    const n = Number(entry.match(/(?:^|[,{])\s*["']?title["']?\s*:\s*["']\s*الحلقة\s+(\d+)\s*["']/)?.[1]);
+    const fragment = entry.match(/(?:^|[,{])\s*["']?watchUrl["']?\s*:\s*["']([\w-]+)["']/)?.[1];
+    if (!Number.isSafeInteger(n) || n <= 0 || !fragment) continue;
+    if (episodes.has(n) || fragments.has(fragment)) throw new CatalogError('Ambiguous Anime Slayer episodes');
     fragments.add(fragment);
-    episodes.set(n, site + path + '#' + fragment);
+    episodes.set(n, configured + '#' + fragment);
   }
-  if (episodes.size && !show.title) show.title = heading.trim();
+  if (!episodes.size && list.trim()) throw new CatalogError('No valid episode entries');
   return episodes;
+}
+
+export async function listEpisodes(show, deadline, request = fetch, sleep = wait) {
+  const configured = source(show, 'anime_slayer');
+  if (!configured) return new Map();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await request(configured, {
+        signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual',
+      });
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new CatalogError('HTTP ' + res.status, [502, 503, 504].includes(res.status) && !res.headers?.has('retry-after'));
+      }
+      const html = await res.text();
+      const episodes = parseEpisodes(html, configured);
+      if (episodes.size && !show.title) {
+        const heading = html.match(/<title\b[^>]*>([^<]+?)\s+[-–—|]\s+Anime Slayer/i)?.[1]?.trim();
+        if (heading) show.title = heading;
+      }
+      return episodes;
+    } catch (error) {
+      const transient = error.transient || error.name === 'TimeoutError' || error.cause?.code;
+      const delay = 2000 * 2 ** attempt;
+      if (!transient || attempt >= 2 || Date.now() + delay >= deadline) throw error;
+      const reason = error instanceof CatalogError ? error.message : error.name;
+      console.warn('[anime_slayer] #' + show.catalogId + ' ' + reason + '; retry in ' + delay + 'ms');
+      await sleep(delay);
+    }
+  }
 }
 
 const blkHosts = new Set(['bkvideo.site', 'videos.bkvideo.site']);
@@ -190,14 +218,14 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
       const key = show.catalogId;
       try {
         const episodes = await list(show, deadline);
-        if (!episodes.size) throw Error('No episodes');
+        if (!episodes.size) throw new CatalogError('Empty episode list');
         index.set(key, episodes);
         const present = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
         for (const number of episodes.keys()) {
           if (!present.has(number)) show.episodes.push({number, links: [], fallbackOnly: true});
         }
       } catch (error) {
-        const reason = error.message === 'Missing catalog heading' ? error.message : /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;
+        const reason = error instanceof CatalogError ? error.message : error.cause?.code || error.name;
         issues.push({catalogId:key,title:show.title,error:'Anime Slayer: '+reason});
         log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' ') + ': ' + reason);
       }

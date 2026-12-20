@@ -1,6 +1,9 @@
 name: Sync anime library
 
 on:
+  push:
+    branches: [main]
+    paths: ['tools/scraping/sources/anime-slayer.mjs']
   schedule:
     # 03:17 and 15:17 in Jordan (UTC+3).
     - cron: '17 0,12 * * *'
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'push' || github.event.before == 'b8c4b605f8659f82aa4d982f33e054cda5779d97')
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:

@@ -1,10 +1,12 @@
-import { dashboard, runOne, checkProviders } from './dashboard.mjs';
+import { handleDeletion, deleting } from './admin/cleanup.mjs';
+import { dashboard, runOne, checkProviders, syncing } from './dashboard.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { callRpc } from '../supabase-client.js';
 import { workflowDatabase } from './scraping/catalog/catalog-database.mjs';
 import { names, parseSettings, parseSources } from './admin/validation.mjs';
 
+const deletionRoutes = ['/delete-list', '/delete-anime', '/retry-cleanup'];
 const database = workflowDatabase();
 const apiKey = process.env.SUPABASE_CATALOG_SECRET;
 const origin = 'http://127.0.0.1:4317';
@@ -21,6 +23,11 @@ createServer(async (req, res) => {
   };
   if (req.headers.host !== new URL(origin).host) return json(403, {});
   try {
+    if (req.method === 'GET' && ['/delete', '/delete.js'].includes(req.url)) {
+      const html = req.url === '/delete';
+      res.setHeader('Content-Type', html ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8');
+      return res.end(await readFile(new URL(html ? 'admin/delete.html' : 'admin/delete.js', import.meta.url)));
+    }
     if (req.method === 'GET' && ['/', '/?saved', '/admin.js'].includes(req.url)) {
       const html = req.url !== '/admin.js';
       res.setHeader('Content-Type', html ? 'text/html; charset=utf-8' : 'text/javascript');
@@ -34,7 +41,7 @@ createServer(async (req, res) => {
     }
     if (
       req.method !== 'POST' ||
-      !['/sources', '/settings', '/sync', '/health'].includes(req.url) ||
+      !['/sources', '/settings', '/sync', '/health', ...deletionRoutes].includes(req.url) ||
       req.headers.origin !== origin ||
       req.headers['content-type'] !== 'application/json'
     )
@@ -45,6 +52,8 @@ createServer(async (req, res) => {
       body += part;
       if (body.length > 16384) return json(413, {});
     }
+    if (deletionRoutes.includes(req.url))
+      return await handleDeletion(req.url, JSON.parse(body), database, syncing, json);
     const { id, title, revision, urls, episode, settings } = JSON.parse(body);
     if (req.url !== '/sources') {
       const current = await database.load();
@@ -52,6 +61,7 @@ createServer(async (req, res) => {
       if (!row || revision !== current.revision) return json(409, {});
       if (req.url === '/health') return json(200, await checkProviders(row));
       if (req.url === '/sync') {
+        if (deleting()) return json(409, {});
         if (episode != null && (!Number.isSafeInteger(episode) || episode < 1)) return json(400, {});
         return json(runOne(row.catalogId, episode) ? 202 : 409, {});
       }

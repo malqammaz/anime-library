@@ -32,6 +32,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Retry pending episode file deletions
+        continue-on-error: true
+        env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node --input-type=module -e "import { cleanup } from './tools/admin/cleanup.mjs'; if (await cleanup()) process.exitCode = 1"
       - name: Install MEGA downloader
         if: vars.ENABLE_VIDEO_MIRROR == 'true'
         run: sudo apt-get update && sudo apt-get install -y megatools ffmpeg

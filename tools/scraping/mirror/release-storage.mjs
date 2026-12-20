@@ -27,8 +27,8 @@ export function releaseStorage(repository, token) {
   let release;
   let creatingRelease;
   return {
-    async list() {
-      release = await request(`/releases/tags/${tag}`, { allowMissing: true });
+    async list({ required = false } = {}) {
+      release = await request(`/releases/tags/${tag}`, { allowMissing: !required });
       if (!release) return [];
       const assets = [];
       for (let page = 1; ; page++) {
@@ -65,8 +65,8 @@ export function releaseStorage(repository, token) {
         timeout: Math.min(5 * 60 * 1000, Math.max(1, deadline - Date.now())),
       });
     },
-    remove(id) {
-      return request(`/releases/assets/${id}`, { method: 'DELETE', allowMissing: true });
+    remove(id, { required = false } = {}) {
+      return request(`/releases/assets/${id}`, { method: 'DELETE', allowMissing: !required });
     },
   };
 }

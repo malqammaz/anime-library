@@ -6,6 +6,7 @@ import { releaseStorage } from './scraping/mirror/release-storage.mjs';
 
 const repo = 'malqammaz/anime-library';
 let job = null;
+export const syncing = () => Boolean(job?.running);
 export async function dashboard(anime) {
   const token = process.env.GITHUB_TOKEN;
   const headers = token ? { Authorization: 'Bearer ' + token } : {};

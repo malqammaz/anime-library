@@ -5,7 +5,7 @@ import { saveCollected } from './save-collected.mjs';
 
 export async function collectCatalog(
   eligible,
-  { database, deadline, uploaded, only, force, mirrorEnabled },
+  { database, deadline, uploaded, only, force, mirrorEnabled, collect = collectShow },
 ) {
   const collected = [],
     failures = [],
@@ -17,6 +17,9 @@ export async function collectCatalog(
     if (!mirrorEnabled) console.log('[anime_slayer] #' + show.catalogId + ' skipped: mirror disabled');
   }
   const saved = { addedEpisodes: 0, updatedEpisodes: 0, unchanged: true };
+  // Queue the read and merge too, so each worker starts from the last committed revision.
+  // A failed save rejects the chain and prevents later writes in this run.
+  let pendingSave = Promise.resolve();
   let cursor = 0;
   async function worker() {
     while (cursor < queue.length && Date.now() < deadline - 30000) {
@@ -25,7 +28,7 @@ export async function collectCatalog(
       try {
         result = await retry(
           () =>
-            collectShow(show, {
+            collect(show, {
               deadline,
               uploaded,
               only,
@@ -46,11 +49,14 @@ export async function collectCatalog(
       }
       if (issue) failures.push({ title: show.title, error: issue });
       if (database) {
-        const checkpoint = await saveCollected(result ? [result] : [], database, (latest) => {
-          const row = latest.anime.find((a) => a.catalogId === show.catalogId);
-          if (row && configuredUrl(row, 'yalanime') === configuredUrl(show, 'yalanime'))
-            health(row, issue);
-        });
+        pendingSave = pendingSave.then(() =>
+          saveCollected(result ? [result] : [], database, (latest) => {
+            const row = latest.anime.find((a) => a.catalogId === show.catalogId);
+            if (row && configuredUrl(row, 'yalanime') === configuredUrl(show, 'yalanime'))
+              health(row, issue);
+          }),
+        );
+        const checkpoint = await pendingSave;
         saved.addedEpisodes += checkpoint.addedEpisodes;
         saved.updatedEpisodes += checkpoint.updatedEpisodes;
         saved.unchanged &&= checkpoint.unchanged;

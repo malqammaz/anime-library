@@ -2,7 +2,7 @@ name: Project checks
 on:
   pull_request:
   push:
-    branches: [main, fix/catalog-sync-and-player]
+    branches: [main]
 permissions:
   contents: read
 jobs:

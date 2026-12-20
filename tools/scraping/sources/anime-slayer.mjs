@@ -5,7 +5,7 @@ import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {source} from './providers.mjs';
-import {excluded, numberOf} from '../catalog/library-merge.mjs';
+import {numberOf} from '../catalog/library-merge.mjs';
 
 const site = 'https://animeslayer.to';
 const timeout = (deadline, max) => {
@@ -166,7 +166,7 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
         index.set(key, episodes);
         const present = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
         for (const number of episodes.keys()) {
-          if (!excluded(show, number) && !present.has(number)) show.episodes.push({number, links: [], fallbackOnly: true});
+          if (!present.has(number)) show.episodes.push({number, links: [], fallbackOnly: true});
         }
       } catch (error) {
         const reason = error.message === 'Missing catalog heading' ? error.message : /^HTTP \d+$/.test(error.message) ? error.message : error.cause?.code || error.name;

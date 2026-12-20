@@ -1,5 +1,5 @@
 create function public.admin_delete_episode(
-  target_id bigint, target_number text, expected_revision bigint, skip_sync boolean
+  target_id bigint, target_number text, expected_revision bigint
 ) returns bigint language plpgsql security definer set search_path = '' as $$
 declare
   next_revision bigint;
@@ -15,11 +15,6 @@ begin
     returning links into removed_links;
   if not found then raise exception 'Episode missing'; end if;
 
-  if skip_sync then
-    update public.animes set details = jsonb_set(details, '{excluded_episodes}',
-      coalesce(details->'excluded_episodes', '[]'::jsonb) || jsonb_build_array(target_number))
-      where id = target_id;
-  end if;
 
   insert into catalog_private.pending_video_deletions(url)
     select distinct link->>'url' from jsonb_array_elements(removed_links) link
@@ -31,5 +26,5 @@ begin
   return next_revision;
 end
 $$;
-revoke all on function public.admin_delete_episode(bigint,text,bigint,boolean) from public, anon, authenticated;
-grant execute on function public.admin_delete_episode(bigint,text,bigint,boolean) to service_role;
+revoke all on function public.admin_delete_episode(bigint,text,bigint) from public, anon, authenticated;
+grant execute on function public.admin_delete_episode(bigint,text,bigint) to service_role;

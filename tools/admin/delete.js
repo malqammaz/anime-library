@@ -36,11 +36,9 @@ function render() {
       if (busy) return;
       selected = row;
       episode = number;
-      $('#option').hidden = number === null;
-      $('#skip').checked = true;
       $('#name').textContent = row.title;
       $('#impact').textContent = number !== null
-        ? 'ستُحذف الحلقة ' + number + ' وحدها وملفاتها من GitHub Releases. سيبقى الأنمي وبقية حلقاته.'
+        ? 'ستُحذف الحلقة ' + number + ' وحدها وملفاتها من GitHub Releases. قد تعود الحلقة عند المزامنة إذا كانت متاحة في المصدر.'
         : 'سيُحذف الأنمي مع ' + info + ' من المكتبة وGitHub Releases.';
       $('strong').textContent = number !== null ? 'حذف الحلقة ' + number : 'حذف ' + row.id;
       $('#phrase').value = '';
@@ -89,7 +87,7 @@ $('#cancel').onclick = () => dialog.close();
 $('#confirm').onclick = () => {
   dialog.close();
   execute(episode === null ? '/delete-anime' : '/delete-episode', {
-    ...(episode === null ? {} : { number: episode, skipSync: $('#skip').checked }),
+    ...(episode === null ? {} : { number: episode }),
     id: selected.id, confirmation: $('#phrase').value.trim(), revision: data.revision,
   });
 };

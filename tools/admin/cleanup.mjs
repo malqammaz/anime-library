@@ -70,13 +70,13 @@ export async function handleDeletion(path, body, database, syncing, json) {
   busy = true;
   try {
     if (path === '/delete-episode') {
-      const { id, number, revision, confirmation, skipSync } = body;
+      const { id, number, revision, confirmation } = body;
       if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(revision) ||
           typeof number !== 'string' || !/^\d+(?:\.\d+)?$/.test(number) ||
-          typeof skipSync !== 'boolean' || confirmation !== 'حذف الحلقة ' + number)
+          confirmation !== 'حذف الحلقة ' + number)
         return json(400, {});
       const next = await rpc('admin_delete_episode', {
-        target_id: id, target_number: number, expected_revision: revision, skip_sync: skipSync,
+        target_id: id, target_number: number, expected_revision: revision,
       });
       if (next === null) return json(409, {});
     } else if (path === '/delete-anime') {

@@ -16,9 +16,6 @@ button:disabled{opacity:.5;cursor:default}
 article,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:1rem}
 article,.actions{flex-wrap:wrap}
 .actions{gap:.5rem}
-#skip{width:auto;accent-color:#bf193b}
-#option{display:block;margin-bottom:1rem}
-#option[hidden]{display:none}
 article{padding:1rem;background:#1c1e28;border-radius:.85rem;margin:.6rem 0}
 article div,h2{overflow-wrap:anywhere;min-width:0}
 small,output{display:block}
@@ -39,7 +36,6 @@ dialog::backdrop{background:#000b}
 <h2 id="name" dir="auto"></h2>
 <p id="impact"></p>
 <p>لا يمكن التراجع عن الحذف. ستبقى الملفات المشتركة مع أنميات أخرى.</p>
-<label id="option" hidden><input type="checkbox" id="skip"> منع إعادة تحميل الحلقة عند المزامنة</label>
 <label>للتأكيد، اكتب <strong></strong><input id="phrase" autocomplete="off"></label>
 <footer><button id="cancel">إلغاء</button><button id="confirm" disabled>حذف نهائي</button></footer>
 </dialog>

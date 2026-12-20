@@ -27,3 +27,27 @@ export function inspectInventory(assets, library) {
 export function requested(requests, show, episode) {
   return requests.some(r => r.anime_id === show.catalogId && r.episode != null && Number(r.episode) === Number(episode.number));
 }
+
+// A full inventory includes paused shows even though they are excluded from downloads.
+export function inventoryIssues(report, issues, {target, only, limitedIds} = {}) {
+  if (!report) return [];
+  const result = [];
+  if (report.invalid.length) result.push({error:'Invalid release files: ' + report.invalid.length});
+  for (const {catalogId, episode} of report.missing) {
+    if (target && String(catalogId) !== String(target)) continue;
+    if (limitedIds && !limitedIds.has(catalogId)) continue;
+    if (only && Number(episode) !== Number(only)) continue;
+    if (issues.some(i => i.catalogId === catalogId && i.episode != null &&
+        Number(i.episode) === Number(episode))) continue;
+    result.push({catalogId, episode, error:'Missing GitHub Release video'});
+  }
+  return result;
+}
+
+export function finishedRequests(requests, ids, issues, completed = new Set()) {
+  return requests.filter(r => {
+    if (r.anime_id != null && !ids.has(r.anime_id)) return false;
+    if (r.episode != null) return completed.has(r.id);
+    return !issues.some(i => r.anime_id == null || i.catalogId == null || i.catalogId === r.anime_id);
+  }).map(r => r.id);
+}

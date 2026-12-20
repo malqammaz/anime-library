@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkpointDatabase} from '../catalog/checkpoint.mjs';
 import {mergeCollected} from '../catalog/library-merge.mjs';
-import {inspectInventory} from '../mirror/inventory.mjs';
+import {inspectInventory, inventoryIssues, finishedRequests} from '../mirror/inventory.mjs';
 import {prepareVideos} from '../mirror/video-mirror.mjs';
 import {due} from '../plan.mjs';
 
@@ -54,4 +54,53 @@ test('a failed replacement never removes the previous release file',async () => 
   mirror.apply(doc);
   assert.equal(failures.length,1);
   assert.equal(doc.anime[0].episodes[0].links[0].url,file.browser_download_url);
+});
+
+test('missing paused episodes are reported without scheduling automatic downloads', () => {
+  const doc = structuredClone(library);
+  doc.anime[0].status = 'paused';
+  assert.equal(due(doc.anime[0], Date.now()), false);
+  const {report} = inspectInventory([], doc);
+  const issues = inventoryIssues(report, []);
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].episode, 1);
+  assert.deepEqual(inventoryIssues(report, issues), []);
+  assert.deepEqual(inventoryIssues(report, [], {target:'2'}), []);
+  assert.deepEqual(inventoryIssues(inspectInventory([file], doc).report, []), []);
+});
+
+test('only confirmed replacements finish, even with a failed sibling and an old working file', async () => {
+  const doc = structuredClone(library);
+  const show = doc.anime[0];
+  show.episodes.push({...structuredClone(show.episodes[0]), number:2});
+  const requests = [1,2].map(n => ({id:n+10, anime_id:1, episode:String(n)}));
+  const failures = [], digest = 'sha256:' + 'c'.repeat(64);
+  const mirror = await prepareVideos(doc, {
+    requests, failures, log:()=>{}, assets:[{...file,digest}], deadline:Date.now()+30000,
+    fallback:{index:new Map([[1,new Map([[1,'first'],[2,'second']])]]),
+      async download(_, number) {
+        if (number === 2) throw Error('Unavailable');
+        return {path:'fixture', extension:'.mp4'};
+      }},
+    inspect:async () => ({size:file.size,digest}),
+  });
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].episode, 2);
+  const finished = () => finishedRequests(requests, new Set([1]), failures, mirror.completedRequests);
+  assert.deepEqual(finished(), []);
+  mirror.apply(doc);
+  assert.deepEqual(finished(), [11]);
+  assert.equal(show.episodes[1].links[0].url, file.browser_download_url);
+  mirror.apply({anime:[]});
+  assert.deepEqual(finished(), []);
+});
+
+test('changing the source keeps an existing GitHub video without downloading', async () => {
+  const doc = structuredClone(library);
+  doc.anime[0].source_urls.yalanime = 'https://yalanime.com/anime/new/';
+  const failures = [];
+  const mirror = await prepareVideos(doc, {assets:[file], failures, log:()=>{}, deadline:Date.now()+30000});
+  mirror.apply(doc);
+  assert.deepEqual(failures, []);
+  assert.equal(doc.anime[0].episodes[0].links[0].url, file.browser_download_url);
 });

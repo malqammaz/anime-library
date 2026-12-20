@@ -40,6 +40,7 @@ export async function prepareVideos(
     failures,
     settings = readSettings(),
     download = downloadMega,
+    inspect = inspectVideo,
     fallback,
     requests = [],
     log = console.log,
@@ -52,11 +53,13 @@ export async function prepareVideos(
   const { valid } = inspectInventory(assets, library);
   const available = uploadedVideos([...valid.values()]);
   const replacements = new Set();
+  const refreshed = new Set();
+  const manualRequests = requests.filter(r => !r.repair && r.episode != null);
   const preferred = new Map();
   for (const [key, { show, episode }] of episodes) {
     const existing = episode.links.map(l => valid.get(l.url)).find(Boolean);
     if (existing) available.set(key, existing);
-    if (requested(requests.filter(r => !r.repair), show, episode)) replacements.add(key);
+    if (requested(manualRequests, show, episode)) replacements.add(key);
   }
 
   async function processEpisode([key, { show, episode }], position) {
@@ -142,14 +145,15 @@ export async function prepareVideos(
         }
       }
       const { path, extension } = file;
-      const { size, digest } = await inspectVideo(path);
+      const { size, digest } = await inspect(path);
       preferred.set(show.catalogId, used);
       const duplicate = assets.find(
         (a) =>
-          a.state === 'uploaded' && a.digest === digest && a.size === size && assetPattern.test(a.name),
+          a.state === 'uploaded' && a.browser_download_url && a.digest === digest && a.size === size && assetPattern.test(a.name),
       );
       if (duplicate) {
         available.set(key, duplicate);
+        refreshed.add(key);
         return;
       }
       // Keep a working copy until its validated replacement has been committed.
@@ -168,6 +172,7 @@ export async function prepareVideos(
         throw new Error('GitHub did not confirm the upload');
       available.set(key, asset);
       assets.push(asset);
+      refreshed.add(key);
       progress('Upload complete');
     } catch (error) {
       progress(`Failed: ${String(error.message).replace(/[\r\n]/g, ' ')}`);
@@ -212,8 +217,12 @@ export async function prepareVideos(
     );
   }
   let linkedAssets = new Set();
+  const completedRequests = new Set();
   return {
+    completedRequests,
     apply(current) {
+      // A revision conflict can reapply this result to a different catalog.
+      completedRequests.clear();
       linkedAssets = new Set();
       for (const show of current.anime) {
         const key = assetKey(show);
@@ -250,6 +259,11 @@ export async function prepareVideos(
         }
         delete episode.blockedMirrorSource;
         linkedAssets.add(asset.id);
+        // A retained old file is not evidence that a requested replacement succeeded.
+        if (refreshed.has(key)) {
+          for (const request of manualRequests)
+            if (requested([request], show, episode)) completedRequests.add(request.id);
+        }
         episode.links = episode.links.filter((link) => link.type !== linkType);
         episode.links.unshift({
           url: asset.browser_download_url,

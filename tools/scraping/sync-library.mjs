@@ -1,4 +1,4 @@
-import { inspectInventory } from './mirror/inventory.mjs';
+import { inspectInventory, inventoryIssues, finishedRequests } from './mirror/inventory.mjs';
 import { checkpointDatabase } from './catalog/checkpoint.mjs';
 import { workflowRpc } from './catalog/catalog-database.mjs';
 import { writeFile } from 'node:fs/promises';
@@ -127,18 +127,9 @@ export async function main() {
         }
       });
     }
-    await summary([
-      '## Video mirror',
-      `Links: ${videos?.linkedCount ?? 0} · Issues: ${mirrorIssues.length}`,
-      ...issueLines(mirrorIssues),
-    ]);
-    if (mirrorIssues.length)
-      console.warn(
-        `::warning::Video mirror reported ${mirrorIssues.length} issues. See the job summary.`,
-      );
   }
   const inventory = assets ? inspectInventory(assets, (await checkpoints.load()).document).report : null;
-  if (inventory?.invalid.length) mirrorIssues.push({error:'Invalid release files: ' + inventory.invalid.length});
+  mirrorIssues.push(...inventoryIssues(inventory, mirrorIssues, {target, only, limitedIds:limitArg ? ids : null}));
   for (const item of [...failures, ...mirrorIssues])
     item.error = String(item.error).replace(/https?:\/\/\S+/g, '[URL]').slice(0, 240);
   for (const request of requests) {
@@ -148,6 +139,17 @@ export async function main() {
         (!configuredUrl(show, 'yalanime') && !(storage && configuredUrl(show, 'anime_slayer'))))
       mirrorIssues.push({catalogId:show.catalogId, title:show.title, episode:request.episode,
         error:'Request pending: no enabled source or video mirror'});
+  }
+  if (storage) {
+    await summary([
+      '## Video mirror',
+      `Links: ${videos?.linkedCount ?? 0} · Issues: ${mirrorIssues.length}`,
+      ...issueLines(mirrorIssues),
+    ]);
+    if (mirrorIssues.length)
+      console.warn(
+        `::warning::Video mirror reported ${mirrorIssues.length} issues. See the job summary.`,
+      );
   }
   const report = {
     run: process.env.GITHUB_RUN_ID,
@@ -163,12 +165,7 @@ export async function main() {
   await writeFile('sync-report.json', JSON.stringify(report, null, 2) + '\n');
   if (!dryRun) {
     const issues = [...failures, ...mirrorIssues];
-    const finished = requests.filter(r => {
-      if (r.anime_id != null && !ids.has(r.anime_id)) return false;
-      if (r.episode != null && (!videos || inventory?.missing.some(m =>
-        m.catalogId === r.anime_id && Number(m.episode) === Number(r.episode)))) return false;
-      return !issues.some(i => r.anime_id == null || i.catalogId == null || i.catalogId === r.anime_id);
-    }).map(r => r.id);
+    const finished = finishedRequests(requests, ids, issues, videos?.completedRequests);
     await workflowRpc('sync_operations', {result: {...report, failures:failures.slice(0,60),
       mirrorIssues:mirrorIssues.slice(0,60), skipped:skipped.slice(0,60)}, finished});
   }

@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   inspect-player:
-    if: github.event_name == 'push' && github.event.before == '7e19d9602a20e8809989a421f0168114bbfa5dcf'
+    if: github.event_name == 'push' && github.event.before == '20cf13efcdcc8ad6142f2d37945c265fca9d40b8'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -45,8 +45,14 @@ jobs:
            const raw=await page.frameLocator('#video-player').locator('video[src^="https://bkvideo.site/"]').first().getAttribute('src',{timeout:12000});
            const u=new URL(raw);
            if(u.origin!=='https://bkvideo.site'||u.username||u.password)throw Error('host');
-           const res=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(20000)});
-           console.log('PLAYER info',n,u.pathname.endsWith('.mp4'),res.status,res.headers.get('content-type'),res.headers.get('content-length'),res.headers.get('location')?new URL(res.headers.get('location'),u).hostname:'', (await res.body?.getReader().read())?.value?.slice(4,8).toString());
+           let current=u;
+           for(let i=0;i<5;i++){
+            const res=await fetch(current,{redirect:'manual',signal:AbortSignal.timeout(20000)});
+            const dest=res.headers.get('location')?new URL(res.headers.get('location'),current):null;
+            console.log('PLAYER hop',n,i,current.pathname.replace(/[\w%-]{7,}/g,'X').slice(-24),res.status,res.headers.get('content-type'),res.headers.get('content-length'),dest?.hostname,dest?.pathname.endsWith('.mp4'),(await res.body?.getReader().read())?.value?.slice(4,8).toString());
+            if(!dest||dest.origin!=='https://bkvideo.site'||dest.username||dest.password)break;
+            current=dest;
+           }
            await page.close();
           }
           }finally{await browser.close()}

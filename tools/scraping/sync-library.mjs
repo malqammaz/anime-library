@@ -4,7 +4,7 @@ import { source as configuredUrl } from './sources/providers.mjs';
 import { due, health } from './plan.mjs';
 import { readSettings } from './sync-settings.mjs';
 
-import { mergeCollected } from './catalog/library-merge.mjs';
+import { excluded, mergeCollected } from './catalog/library-merge.mjs';
 import { prepareVideos, releaseStorage, uploadedVideos } from './mirror/video-mirror.mjs';
 import { loadWorkflowCatalog, workflowDatabase } from './catalog/catalog-database.mjs';
 import { createCatalogDatabase } from '../../catalog-database.js';
@@ -96,6 +96,10 @@ export async function main() {
     if (videos) {
       await saveCollected([], database, (current) => {
         videos.apply(current);
+        for (const show of current.anime) {
+          if (show.excluded_episodes?.length)
+            show.episodes = show.episodes.filter(e => !excluded(show, e.number));
+        }
         for (const row of current.anime) {
           if (!ids.has(row.catalogId)) continue;
           const issue = mirrorIssues.find((i) => i.catalogId === row.catalogId);

@@ -29,7 +29,7 @@ export function inventory({ revision, document }) {
           && owners.get(link.url)?.size === 1) files.add(link.url);
       }
     }
-    return { id, title: title || '#' + id, episodes: episodes.length, files: files.size };
+    return { id, title: title || '#' + id, episodes: episodes.length, numbers: episodes.map(e => String(e.number)), files: files.size };
   });
   return { revision, anime };
 }
@@ -69,7 +69,17 @@ export async function handleDeletion(path, body, database, syncing, json) {
   if (busy || syncing()) return json(409, {});
   busy = true;
   try {
-    if (path === '/delete-anime') {
+    if (path === '/delete-episode') {
+      const { id, number, revision, confirmation, skipSync } = body;
+      if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(revision) ||
+          typeof number !== 'string' || !/^\d+(?:\.\d+)?$/.test(number) ||
+          typeof skipSync !== 'boolean' || confirmation !== 'حذف الحلقة ' + number)
+        return json(400, {});
+      const next = await rpc('admin_delete_episode', {
+        target_id: id, target_number: number, expected_revision: revision, skip_sync: skipSync,
+      });
+      if (next === null) return json(409, {});
+    } else if (path === '/delete-anime') {
       const { id, revision, confirmation } = body;
       if (!Number.isSafeInteger(id) || id < 1 || confirmation !== 'حذف ' + id ||
           !Number.isSafeInteger(revision)) return json(400, {});

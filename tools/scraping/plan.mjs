@@ -1,4 +1,4 @@
-import { numberOf } from './catalog/library-merge.mjs';
+import { excluded, numberOf } from './catalog/library-merge.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export function missing(show) {
@@ -7,7 +7,7 @@ export function missing(show) {
     10000,
     Math.max(0, ...available, show.status === 'completed' ? show.total_episodes || 0 : 0),
   );
-  return Array.from({ length: Math.floor(end) }, (_, i) => i + 1).filter((n) => !available.has(n));
+  return Array.from({ length: Math.floor(end) }, (_, i) => i + 1).filter((n) => !available.has(n) && !excluded(show, n));
 }
 
 export function due(show, now, target) {
@@ -18,7 +18,7 @@ export function due(show, now, target) {
   if (
     show.status === 'completed' &&
     show.episodes.length &&
-    (!show.total_episodes || show.episodes.length >= show.total_episodes)
+    (!show.total_episodes || show.episodes.length + (show.excluded_episodes?.length || 0) >= show.total_episodes)
   )
     return false;
   return !(Date.parse(show.next_episode_at) > now && show.episodes.length);

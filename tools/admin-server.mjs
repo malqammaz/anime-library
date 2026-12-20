@@ -6,7 +6,7 @@ import { callRpc } from '../supabase-client.js';
 import { workflowDatabase } from './scraping/catalog/catalog-database.mjs';
 import { names, parseSettings, parseSources } from './admin/validation.mjs';
 
-const deletionRoutes = ['/delete-list', '/delete-anime', '/retry-cleanup'];
+const deletionRoutes = ['/delete-list', '/delete-anime', '/delete-episode', '/retry-cleanup'];
 const database = workflowDatabase();
 const apiKey = process.env.SUPABASE_CATALOG_SECRET;
 const origin = 'http://127.0.0.1:4317';

@@ -2,18 +2,23 @@
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>حذف أنمي | إدارة المكتبة</title>
+<title>حذف أنمي أو حلقة | إدارة المكتبة</title>
 <style>
 *{box-sizing:border-box}
 body,dialog{background:#121319;color:#fafafa;font:16px/1.65 system-ui}
 body{max-width:46rem;margin:4vh auto;padding:1rem}
 a,output{color:#ffafbb}
 h1{margin-bottom:0}p,small{color:#c1c4ce;margin-top:.4rem}
-input,button{font:inherit;color:inherit;background:#242631;border:1px solid #464857;padding:.55rem .95rem;border-radius:.65rem}
+input,select,button{font:inherit;color:inherit;background:#242631;border:1px solid #464857;padding:.55rem .95rem;border-radius:.65rem}
 input{width:100%;margin-bottom:1rem}
 button{cursor:pointer;flex:none}
 button:disabled{opacity:.5;cursor:default}
-article,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+article,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+article,.actions{flex-wrap:wrap}
+.actions{gap:.5rem}
+#skip{width:auto;accent-color:#bf193b}
+#option{display:block;margin-bottom:1rem}
+#option[hidden]{display:none}
 article{padding:1rem;background:#1c1e28;border-radius:.85rem;margin:.6rem 0}
 article div,h2{overflow-wrap:anywhere;min-width:0}
 small,output{display:block}
@@ -23,7 +28,7 @@ dialog::backdrop{background:#000b}
 #confirm,article button:hover{background:#bf193b;color:white}
 </style>
 <a href="/">العودة إلى لوحة الإدارة</a>
-<h1>حذف أنمي</h1>
+<h1>حذف أنمي أو حلقة</h1>
 <p id="mode">جارٍ تحميل المكتبة…</p>
 <output aria-live="polite"></output>
 <p id="pending"></p>
@@ -34,6 +39,7 @@ dialog::backdrop{background:#000b}
 <h2 id="name" dir="auto"></h2>
 <p id="impact"></p>
 <p>لا يمكن التراجع عن الحذف. ستبقى الملفات المشتركة مع أنميات أخرى.</p>
+<label id="option" hidden><input type="checkbox" id="skip"> منع إعادة تحميل الحلقة عند المزامنة</label>
 <label>للتأكيد، اكتب <strong></strong><input id="phrase" autocomplete="off"></label>
 <footer><button id="cancel">إلغاء</button><button id="confirm" disabled>حذف نهائي</button></footer>
 </dialog>

@@ -10,6 +10,8 @@ export const numberOf = value => {
   if (!/^\d+(?:\.\d+)?$/.test(text)) throw new Error('Invalid episode number');
   return Number(text);
 };
+export const excluded = (show, number) =>
+  show.excluded_episodes?.some(n => numberOf(n) === numberOf(number)) ?? false;
 function safeUrl(value) {
   const url = new URL(value);
   if (!/^https?:$/.test(url.protocol)) throw new Error('Invalid URL');
@@ -31,6 +33,7 @@ export function mergeCollected(library, collected) {
     if (!Array.isArray(show.episodes)) throw new Error('Invalid stored episode list');
     for (const episode of data.episodes) {
       const number = numberOf(episode.number);
+      if (excluded(show, number)) continue;
       const hasLinks = !episode.error && Array.isArray(episode.links) && episode.links.length > 0;
       let old = show.episodes.find(e => numberOf(e.number) === number);
       if (!old) { old = {number, title: episode.title || `الحلقة ${number}`, links: []}; show.episodes.push(old); counts.addedEpisodes++; }

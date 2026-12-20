@@ -1,7 +1,7 @@
 import { DOMParser } from 'linkedom';
 import { collectEpisodes } from './yalanime-collector.js';
 import { source as configuredUrl } from './providers.mjs';
-import { pageKey } from '../catalog/library-merge.mjs';
+import { excluded, pageKey } from '../catalog/library-merge.mjs';
 import { episodeAssetKey } from '../mirror/assets.mjs';
 const SITE = 'https://yalanime.com';
 const allowedPage = (raw) => {
@@ -70,9 +70,9 @@ export async function collectShow(show, { deadline, fetchHtml = fetchPage, uploa
     show.episodes?.filter((e) => e.links?.length && !e.blockedMirrorSource).map((e) => Number(e.number)),
   );
   const isUploaded = (number) =>
-    only
+    excluded(show, number) || (only
       ? Number(number) !== only
-      : !force && (uploaded?.has(episodeAssetKey(key, number)) || known.has(Number(number)));
+      : !force && (uploaded?.has(episodeAssetKey(key, number)) || known.has(Number(number))));
   const result = await collectEpisodes(doc, base, fetchHtml, isUploaded, deadline);
   if (only) result.episodes = result.episodes?.filter((e) => Number(e.number) === only);
   if (result.error || !result.episodes?.length)

@@ -24,7 +24,8 @@
 <form hidden id="recover">
   <small>إدارة المكتبة</small>
   <h1>استعادة كلمة المرور</h1>
-  <p>أدخل بريد حساب المكتبة ثم افتح رابط الاستعادة على الجهاز نفسه وفي المتصفح نفسه.</p>
+  <p>أدخل بريد حساب المكتبة ثم افتح رابط الاستعادة على الجهاز نفسه وفي المتصفح نفسه.</p></fieldset>
+    <small id="editError" role="alert"></small>
   <label>البريد الإلكتروني<input dir="ltr" id="address" type="email" required autocomplete="email"></label>
   <button class="primary">إرسال رابط الاستعادة</button>
   <button class="link back" type="button">العودة لتسجيل الدخول</button>
@@ -66,12 +67,22 @@
   <form id="edit">
     <h2 id="heading"></h2>
     <label>اسم الأنمي<input id="name" dir="auto" required maxlength="250"></label>
+    <label>اسم السلسلة<input id="series" maxlength="150" dir="auto" placeholder="اختياري"></label>
+    <label>غلاف مخصص<input type="url" id="cover" dir="ltr" maxlength="2048" pattern="https://.+" placeholder="https://…"></label>
+    <p>اتركه فارغًا لاستخدام غلاف المصدر.</p>
+    <fieldset><legend>جدول المزامنة</legend>
+    <div class="pair"><label>الحالة<select id="state"><option value="ongoing">مستمر</option><option value="completed">مكتمل</option><option value="paused">إيقاف مؤقت</option></select></label>
+    <label>إجمالي الحلقات<input type="number" min="1" max="10000" id="total" placeholder="غير معروف"></label></div>
+    <label>موعد الحلقة القادمة بتوقيت جهازك<input id="nextDate" type="datetime-local" dir="ltr"></label>
+    <p>يتوقف الفحص الدوري للمكتمل عند توفر العدد المحدد. يمكنك طلب مزامنة يدوية في أي وقت.</p></fieldset>
+    <fieldset><legend>مصادر الفيديو</legend>
+    <label>المصدر الأول للتنزيل<select id="preferred"><option value="">تلقائي · آخر مصدر ناجح</option><option value="yalanime">Yalanime</option><option value="anime_slayer">Anime Slayer</option><option value="anime4up">Anime4up</option></select></label>
     <p>أضف رابطًا واحدًا على الأقل. امسح الرابط لتعطيل المصدر.</p>
     <label>Yalanime<input type="url" dir="ltr" id="yalanime" placeholder="https://yalanime.com/anime/…"></label>
     <label>Anime Slayer<input type="url" dir="ltr" id="anime_slayer" placeholder="https://animeslayer.to/e/…"></label>
     <label>Anime4up<input type="url" dir="ltr" id="anime4up" placeholder="https://anime4up.boats/?anime=…"></label>
     <p>يمكنك لصق رابط حلقة من Anime4up لجلب قائمة حلقات الأنمي نفسه.</p>
-    <div class="bar"><button type="button" id="dismiss">إلغاء</button><button class="primary">حفظ</button></div>
+    <div class="bar savebar"><button type="button" id="dismiss">إلغاء</button><button class="primary">حفظ</button></div>
   </form>
 </dialog>
 <script type="module" src="./admin.js"></script>

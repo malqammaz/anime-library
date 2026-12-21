@@ -43,3 +43,15 @@ summary{cursor:pointer;font-weight:bold}
 #library a{color:#ff9999;text-decoration:underline}
 article .bar{max-width:100%}
 @media(max-width:650px){article .bar>*{min-width:0}.actions button{flex:auto}article div:first-child{flex-basis:100%}}
+
+#editor{width:min(94%,570px);max-height:90dvh;overflow:auto;padding-bottom:0}
+#edit{width:100%}
+#edit fieldset{min-width:0;margin:1rem 0;border:1px solid #414149;border-radius:14px;padding:.8rem}
+#edit legend{font-weight:bold;padding-inline:.5rem;color:#ff9999}
+#edit select{display:block;width:100%;margin:.25rem 0 1rem}
+#edit p{font-size:.88rem;margin-bottom:.7rem}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.pair label{min-width:0}
+.savebar{position:sticky;bottom:0;background:#19191d;padding:.8rem 0;border-top:1px solid #414149}
+.savebar button{flex:1}
+@media(max-width:420px){.pair{grid-template-columns:1fr}}

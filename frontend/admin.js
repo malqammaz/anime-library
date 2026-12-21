@@ -93,11 +93,12 @@ async function refresh(message = '') {
 }
 $('#refresh').onclick = () => run(() => refresh());
 
+const states = {ongoing:'مستمر', completed:'مكتمل', paused:'متوقف مؤقتًا'};
 function render() {
   const list = $('#list');
   list.replaceChildren();
   for (const row of data.anime) {
-    if (!row.title.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+    if (!(row.title + ' ' + (row.series || '')).toLowerCase().includes(search.value.trim().toLowerCase())) continue;
     const card = document.createElement('article');
     card.innerHTML = '<div><b dir="auto"></b><p></p></div><div class="bar"><select aria-label="رقم الحلقة"></select><button disabled>حذف الحلقة</button><button class="danger">حذف الأنمي كاملًا</button></div>';
     card.querySelector('b').textContent = row.title;
@@ -120,9 +121,11 @@ function render() {
         queue(row.id, episode);
       }));
     const existing = new Set(row.numbers.map(Number));
-    const end = Math.min(10000, Math.max(0, Number(row.total) || 0, ...existing));
+    const end = Math.min(10000, Math.max(0, row.status === 'completed' ? Number(row.total) || 0 : 0, ...existing));
     const gaps = Array.from({length:end}, (_, i) => i+1).filter(n => !existing.has(n));
     const info = card.querySelector('div');
+    line(info, [states[row.status], row.series, row.total && 'الإجمالي ' + row.total,
+      row.next && 'القادمة ' + date(row.next)].filter(Boolean).join(' · '));
     if (row.synced) line(info, 'آخر نجاح · ' + date(row.synced));
     if (row.error) line(info, row.error);
     if (gaps.length) line(info, 'حلقات ناقصة · ' + gaps.join('، '));
@@ -193,6 +196,15 @@ $('#create').onclick = () => edit();
 $('#dismiss').onclick = () => $('#editor').close();
 function edit(row) {
   $('#heading').textContent = row ? 'تعديل الأنمي' : 'إضافة أنمي';
+  $('#editError').textContent = '';
+  $('#series').value = row?.series ?? '';
+  $('#cover').value = row?.cover ?? '';
+  $('#state').value = row?.status || 'ongoing';
+  $('#total').value = row?.total ?? '';
+  $('#preferred').value = row?.preferred ?? '';
+  const next = row?.next ? new Date(row.next) : null;
+  $('#nextDate').value = next && Number.isFinite(+next)
+    ? new Date(+next - next.getTimezoneOffset()*60000).toISOString().slice(0,16) : '';
   $('#name').value = row?.title ?? '';
   for (const key of ['yalanime','anime_slayer','anime4up']) $('#'+key).value = row?.sources?.[key] ?? '';
   $('#edit').onsubmit = event => {
@@ -201,8 +213,31 @@ function edit(row) {
       yalanime:$('#yalanime').value.trim(), anime_slayer:$('#anime_slayer').value.trim(), anime4up:$('#anime4up').value.trim()};
     if (!payload.title || !(payload.yalanime || payload.anime_slayer || payload.anime4up))
       return alert('أدخل اسمًا ورابط مصدر واحدًا على الأقل.');
-    $('#editor').close();
-    operate('edit', payload, 'تم حفظ الأنمي.');
+    const preferred = $('#preferred').value;
+    if (preferred && !payload[preferred]) {
+      $('#editError').textContent = 'أضف رابط المصدر الأول أو اختر الوضع التلقائي.';
+      return;
+    }
+    payload.settings = {
+      series: $('#series').value.trim(), cover: $('#cover').value.trim(),
+      status: $('#state').value, total: $('#total').value || null, preferred,
+      next: $('#nextDate').value ? new Date($('#nextDate').value).toISOString() : null,
+    };
+    const expected_revision = data.revision;
+    run(async () => {
+      $('#edit').inert = true;
+      try {
+        const result = await callRpc('library_admin_action', {operation:'edit', payload, expected_revision}, {token});
+        $('#editor').close();
+        if (token) await refresh(result === null ? 'تغيّرت المكتبة. راجع القائمة ثم أعد المحاولة.' : 'تم حفظ الأنمي.');
+      } catch (error) {
+        if ($('#editor').open && ![401,403].includes(error.status)) {
+          $('#editError').textContent = 'تعذّر تأكيد الحفظ. راجع الحقول وتأكد من عدم تكرار روابط المصادر.';
+          $('#editError').scrollIntoView({block:'nearest'});
+          notice('');
+        } else throw error;
+      } finally { $('#edit').inert = false; }
+    });
   };
   $('#editor').showModal();
 }

@@ -26,7 +26,7 @@ export function mergeCollected(library, collected) {
     // A removed entry or edited URL invalidates the in-flight collection.
     if (!show || show.provider_options?.yalanime?.enabled === false || !data.originalUrl || show.source_urls?.yalanime !== data.originalUrl) continue;
     if (typeof show.title !== 'string' || !show.title.trim()) show.title = data.title;
-    if (data.image) show.image = safeUrl(data.image);
+    if (data.image && !show.custom_cover) show.image = safeUrl(data.image);
     if (!Object.hasOwn(show, 'episodes')) show.episodes = [];
     if (!Array.isArray(show.episodes)) throw new Error('Invalid stored episode list');
     for (const episode of data.episodes) {

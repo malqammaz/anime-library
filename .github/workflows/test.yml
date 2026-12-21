@@ -2,7 +2,7 @@ name: Project checks
 on:
   pull_request:
   push:
-    branches: [main, fix/anime4up-latest-episodes]
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -46,14 +46,3 @@ jobs:
         run: npm run typecheck --prefix frontend
       - name: Lint
         run: npm run lint --prefix frontend
-      - name: Check live Ao Ashi listing without downloading
-        run: |
-          node --input-type=module <<'JS'
-          import {discoverAnime4up,readPage} from './tools/scraping/sources/anime4up.mjs';
-          const issues=[],deadline=Date.now()+100000;
-          const index=await discoverAnime4up({anime:[{catalogId:4,source_urls:{anime4up:'https://anime4up.boats/?anime=c44e32da6055&ep=11'}}]},deadline,issues);
-          const href=index.get(4)?.get(12);
-          console.log('listing result',href,issues);
-          if(!href) throw Error('Missing episode 12');
-          console.log('MEGA available',Boolean(await readPage(href,deadline,12)));
-          JS

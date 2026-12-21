@@ -60,3 +60,34 @@ test('Anime4up after Slayer failure links a verified upload once and skips it on
   assert.equal(reads,1);
   assert.equal(assets.length,1);
 });
+
+import {latestFor} from '../sources/anime4up.mjs';
+const original='https://anime4up.boats/?anime=c44e32da6055&ep=11';
+const newest='https://anime4up.boats/?anime=99e73e37322a&ep=12';
+const title='انمي Ao Ashi الموسم 2 الحلقة 11 مترجمة اون لاين';
+const label='انمي Ao Ashi الموسم 2 الحلقة 12 والأخيرة مترجمة اون لاين';
+test('uses the exact latest URL and verifies the episode page against the configured season',async()=>{
+  const fixture=show(original);
+  const issues=[];
+  const index=await discoverAnime4up({anime:[fixture]},deadline(),issues,
+    async href=>href===original ? {title,episodes:episodeIndex(href,['الحلقة11'])}
+      : {title:label,episodes:episodeIndex(href,['الحلقة12'])},
+    async()=>[{label,href:newest}]);
+  assert.deepEqual(issues,[]);
+  assert.equal(index.get(77).get(12),newest);
+  assert.equal(index.get(77).get(11),original);
+});
+test('reject wrong season, number, host, and conflicting URLs',()=>{
+  assert.equal(latestFor(title,[{label:label.replace('الموسم 2','الموسم 1'),href:newest},
+    {label,href:newest.replace('ep=12','ep=13')},{label,href:newest.replace('boats','invalid')}]).size,0);
+  assert.throws(()=>latestFor(title,[{label,href:newest},{label,href:original.replace('ep=11','ep=12')}]),/Ambiguous/);
+});
+test('a mismatched page never replaces the configured episode list',async()=>{
+  const issues=[];
+  const result=await discoverAnime4up({anime:[show(original)]},deadline(),issues,
+    async href=>({title:href===original?title:'Different',episodes:episodeIndex(href,[href===original?'الحلقة11':'الحلقة12'])}),
+    async()=>[{label,href:newest}]);
+  assert.equal(result.get(77).has(12),false);
+  assert.equal(result.get(77).has(11),true);
+  assert.equal(issues.length,1);
+});

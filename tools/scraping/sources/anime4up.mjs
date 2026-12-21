@@ -27,8 +27,34 @@ export function episodeIndex(pageUrl, labels) {
   return episodes;
 }
 
-export async function readPage(url, deadline, expected) {
-  if (!source({source_urls:{anime4up:url}}, 'anime4up')) throw Error('Invalid Anime4up URL');
+// Keep the season and subtitle. Never match a partial name or a library title.
+export function seriesKey(label) {
+  return label.normalize('NFKC').toLowerCase().trim()
+    .replace(/^(?:جميع\s+حلقات\s+)?(?:انمي|أنمي)\s+/, '')
+    .replace(/\s+الحلقة\s*[0-9٠-٩]+(?:\.[0-9٠-٩]+)?.*$/, '')
+    .replace(/\s+مترجم(?:ة)?(?:\s+اون\s*لاين)?$/, '')
+    .replace(/\s+/g, ' ').trim();
+}
+
+export function latestFor(title, cards) {
+  const key = seriesKey(title);
+  const matches = new Map();
+  if (!key) return matches;
+  for (const {href, label} of cards) {
+    if (!label || seriesKey(label) !== key) continue;
+    const valid = source({source_urls:{anime4up:href}}, 'anime4up');
+    if (!valid) continue;
+    const n = new URL(valid).searchParams.get('ep');
+    const printed = label.match(/الحلقة\s*([0-9٠-٩]+(?:\.[0-9٠-٩]+)?)/)?.[1];
+    if (!n || !printed || numberOf(printed) !== Number(n)) continue;
+    const number = Number(n);
+    if (matches.has(number) && matches.get(number) !== valid) throw Error('Ambiguous latest episode');
+    matches.set(number,valid);
+  }
+  return matches;
+}
+
+async function withPage(url, deadline, consume) {
   const {chromium} = await import('playwright-core');
   const browser = await chromium.launch({
     channel:'chrome', chromiumSandbox:true, timeout:timeout(deadline),
@@ -47,6 +73,25 @@ export async function readPage(url, deadline, expected) {
     if (!response?.ok()) throw Error('Page HTTP ' + response?.status());
     if (/Security Check|Just a moment|Captcha|Access denied/i.test(await page.title()))
       throw Error('Site verification required');
+    return await consume(page);
+  } finally {
+    await browser.close();
+  }
+}
+
+export async function readLatest(deadline) {
+  return withPage(origin+'/',deadline,async page => {
+    const cards = page.locator('#animeGrid a[href*="anime="][href*="ep="]');
+    await cards.first().waitFor({state:'attached',timeout:timeout(deadline)});
+    return cards.evaluateAll(items => items.map(a => ({
+      href:a.href, label:a.querySelector('img')?.alt || a.title || '',
+    })));
+  });
+}
+
+export async function readPage(url, deadline, expected, expectedTitle, details=false) {
+  if (!source({source_urls:{anime4up:url}}, 'anime4up')) throw Error('Invalid Anime4up URL');
+  return withPage(url,deadline,async page => {
     await page.locator(row).first().waitFor({timeout:timeout(deadline)});
     const actual = new URL(page.url());
     if (actual.origin !== origin || actual.searchParams.get('anime') !== new URL(url).searchParams.get('anime'))
@@ -55,7 +100,10 @@ export async function readPage(url, deadline, expected) {
     const episodes = episodeIndex(url, labels);
     const count = (await page.locator('aside h3').first().textContent({timeout:timeout(deadline)}))?.match(/\((\d+)\)/);
     if (count && episodes.size !== Number(count[1])) throw Error('Incomplete episode list');
-    if (expected == null) return episodes;
+    const title = (await page.locator('nav strong').allTextContents()).find(t=>t.trim()) || '';
+    if (expectedTitle && seriesKey(title) !== seriesKey(expectedTitle))
+      throw Error('Unexpected Anime4up title or season');
+    if (expected == null) return details ? {episodes,title} : episodes;
     const active = page.locator(row + '.current > span:first-child');
     const verify = async () => {
       const current = episodeIndex(url, await active.allTextContents());
@@ -69,18 +117,39 @@ export async function readPage(url, deadline, expected) {
     await verify();
     if (!megaLink(link)) throw Error('No supported MEGA link');
     return link;
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
-export async function discoverAnime4up(library, deadline, issues, read = readPage) {
+export async function discoverAnime4up(library, deadline, issues, read = readPage, latest = readLatest) {
+  let cards;
   const index = new Map();
   for (const show of library.anime) {
     const url = source(show, 'anime4up');
     if (!url) continue;
     try {
-      const episodes = await read(url, deadline);
+      const result = await read(url, deadline, undefined, undefined, true);
+      const episodes = result.episodes ?? result;
+      if (result.title) {
+        if (!cards) {
+          try { cards = await latest(deadline); }
+          catch (error) {
+            cards = [];
+            issues.push({error:'Anime4up: latest listing unavailable (' + error.name + ')'});
+          }
+        }
+        try {
+          for (const [n, href] of latestFor(result.title, cards)) {
+            if (episodes.has(n)) continue;
+            const detail = await read(href, deadline, undefined, result.title, true);
+            if (!detail.episodes.has(n) || seriesKey(detail.title) !== seriesKey(result.title))
+              throw Error('Latest episode did not match its listing');
+            console.log('[anime4up] #' + show.catalogId + ' verified new episode ' + n);
+            episodes.set(n, href);
+          }
+        } catch (error) {
+          issues.push({catalogId:show.catalogId,title:show.title,error:'Anime4up: latest episode verification failed'});
+        }
+      }
       index.set(show.catalogId, episodes);
       const known = new Set((show.episodes ??= []).map(e => numberOf(e.number)));
       for (const number of episodes.keys())

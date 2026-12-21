@@ -56,7 +56,7 @@ function overview(){
   for(const row of needs){
     const link=button('',()=>{
       search.value=row.title;
-      $('#filter').value='all';
+      $('#filter').selectedIndex=0;
       page('1'); render();
     });
     const title=document.createElement('b');
@@ -161,7 +161,7 @@ function endSession(revoke=true) {
   $('#reports').replaceChildren();
   $('#backups').replaceChildren();
   $('#stats').textContent = '';
-  $('#issues').replaceChildren(); $('#retry').close(); $('#filter').value='all'; page('0');
+  $('#issues').replaceChildren(); $('#retry').close(); $('#retryName').textContent=''; $('#count').textContent=''; $('#filter').selectedIndex=0; page('0');
   $('#login').reset();
   $('#login').hidden = false;
   $('#library').hidden = $('#logout').hidden = true;
@@ -255,6 +255,16 @@ function render() {
     const controls = card.querySelector('.bar');
     controls.prepend(button('تعديل', () => edit(row)), button('مزامنة', () => queue(row.id)),
       button('إعادة جلب حلقة',()=>retryEpisode(row,picker.value)));
+    const icons=['M4 20l4-1L21 6l-3-3L5 16zM14 7l3 3','M20 9a8 8 0 0 0-14-3L3 9m0-5v5h5M4 15a8 8 0 0 0 14 3l3-3m0 5v-5h-5','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'];
+    for(const [index,control] of Array.from(controls.querySelectorAll('button')).slice(0,3).entries()){
+      const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      icon.setAttribute('viewBox','0 0 24 24');
+      icon.setAttribute('aria-hidden','true');
+      const path=document.createElementNS(icon.namespaceURI,'path');
+      path.setAttribute('d',icons[index]);
+      icon.append(path);
+      control.prepend(icon);
+    }
     const removal = document.createElement('details');
     removal.className = 'removal';
     removal.innerHTML = '<summary>خيارات الحذف</summary><div class="delete-actions"></div>';

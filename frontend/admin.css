@@ -159,3 +159,6 @@ article>p{max-height:6rem;overflow:auto}
 output:not(:empty){position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;z-index:8;width:fit-content;max-width:92%;padding:.75rem 1rem;background:#313136;color:white;border:1px solid #51515b;border-radius:14px;pointer-events:none}
 @media(max-width:580px){#stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#jobState.running:before{animation:none}}
+
+article .bar button svg{display:inline-block;width:1em;height:1em;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-inline-end:.35rem}
+@media(max-width:365px){article .bar button{font-size:.9rem}}

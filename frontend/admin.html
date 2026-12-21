@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://kkeccyhbpwevqfxpvuek.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="./admin.webmanifest">
+<meta name="theme-color" content="#0c0c0e">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>إدارة مكتبة الأنمي</title>
 <link rel="icon" href="/site-icon.svg">
 <link rel="stylesheet" href="./admin.css">
@@ -12,6 +15,7 @@
 <body>
 <header><a href="./"><span>▶</span> مكتبة الأنمي</a><button hidden id="logout">تسجيل الخروج</button></header>
 <main>
+<button hidden id="installAdmin">تثبيت تطبيق الإدارة</button>
 <form id="login">
   <small>لوحة الإدارة</small>
   <h1>تسجيل الدخول</h1>
@@ -46,8 +50,12 @@
     <button id="sync">طلب مزامنة الكل</button>
     <button id="backup">نسخ بيانات المكتبة</button>
   </div>
-  <p>تنفّذ المزامنة التالية الطلبات المعلّقة. للتشغيل الآن افتح
-    <a href="https://github.com/malqammaz/anime-library/actions/workflows/sync-library.yml" target="_blank" rel="noopener">GitHub Actions</a> واختر Run workflow على main.</p>
+  <section class="job">
+    <div class="bar"><b>مزامنة GitHub</b><button id="startJob" class="primary">تشغيل الآن</button></div>
+    <p id="jobState" role="status"></p>
+    <div class="bar"><a id="jobLink" href="https://github.com/malqammaz/anime-library/actions/workflows/sync-library.yml" target="_blank" rel="noopener">عرض في GitHub</a><button id="checkJob">تحقق من الحالة</button></div>
+    <small>شغّل الآن لتنفيذ الطلبات المعلّقة. تتحدّث الحالة كل ٥ ثوانٍ حتى انتهاء التشغيل.</small>
+  </section>
   <details><summary>سجل المزامنة والتخزين</summary><div id="reports"></div></details>
   <details><summary>النسخ الاحتياطية</summary><p>تشمل البيانات والروابط فقط. تستعيد العناصر الناقصة دون استبدال الموجود. قد تحتاج ملفات الفيديو المحذوفة إلى إعادة تنزيل.</p><div id="backups"></div></details>
   <div class="bar"><input type="search" aria-label="بحث" placeholder="ابحث باسم الأنمي"><button id="refresh">تحديث</button></div>

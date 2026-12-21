@@ -106,3 +106,10 @@ article .bar select{grid-area:2/1}
   .actions,.delete-actions{grid-template-columns:1fr}
   header button{font-size:.9rem}
 }
+
+.job{padding:1rem;margin:1rem 0;border:1px solid #414149;background:#19191d;border-radius:16px}
+.job .bar{flex-wrap:wrap}
+.job .primary{flex:none}
+.job p{margin:.8rem 0;color:#fafafa}
+.job small{display:block;color:#bbbcc6;margin-top:.6rem}
+#installAdmin{width:100%;margin-bottom:.8rem}

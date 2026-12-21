@@ -13,7 +13,75 @@ function notice(message) {
   $('output').textContent = message;
   if (message) $('output').scrollIntoView({ block: 'nearest' });
 }
-function endSession() {
+const sessionKey = 'anime.admin.session.v1';
+let generation = 0;
+function storedSession() {
+  try { return JSON.parse(localStorage.getItem(sessionKey) || 'null'); } catch { return null; }
+}
+function adopt(session) {
+  clearTimeout(expiry);
+  token = session.access_token;
+  const until = session.expires_at * 1000;
+  expiry = setTimeout(() => session.refresh_token ? renew().catch(()=>{}) : endSession(),
+    Math.max(1000,until-Date.now()-(session.refresh_token ? 60000 : 0)));
+}
+function remember(session) {
+  const saved = {access_token:session.access_token,refresh_token:session.refresh_token,
+    expires_at:session.expires_at || Date.now()/1000 + session.expires_in};
+  if (saved.refresh_token) {
+    try { localStorage.setItem(sessionKey,JSON.stringify(saved)); } catch { saved.refresh_token=null; }
+  }
+  adopt(saved);
+}
+async function renew() {
+  const version = generation;
+  async function update() {
+    if (version !== generation) return;
+    const saved = storedSession();
+    if (!saved?.refresh_token) return endSession();
+    if (saved.expires_at*1000 > Date.now()+60000) return adopt(saved);
+    const response = await fetch(projectUrl+'/auth/v1/token?grant_type=refresh_token',{
+      method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},
+      body:JSON.stringify({refresh_token:saved.refresh_token}),signal:AbortSignal.timeout(15000)
+    });
+    if (version !== generation || storedSession()?.refresh_token !== saved.refresh_token) return;
+    if ([400,401,403].includes(response.status)) return endSession();
+    if (!response.ok) throw Error();
+    const session = await response.json();
+    if (generation === version && storedSession()?.refresh_token===saved.refresh_token) remember(session);
+  }
+  try {
+    if (globalThis.navigator?.locks) await navigator.locks.request(sessionKey,update);
+    else await update();
+  } catch {
+    if (generation!==version) return;
+    clearTimeout(expiry);
+    expiry=setTimeout(()=>void restore(),15000);
+    throw Error('offline');
+  }
+}
+async function restore() {
+  if (!storedSession()?.refresh_token || locked) return;
+  await run(async()=>{
+    await renew();
+    if (!token) return notice('انتهت الجلسة. سجّل الدخول مجددًا.');
+    await refresh();
+    if (token) void watchJob('latest');
+  });
+}
+window.addEventListener('storage',event=>{
+  if (event.key!==sessionKey) return;
+  if (!event.newValue) endSession(false);
+  else if (token && storedSession()) adopt(storedSession());
+});
+window.addEventListener('pageshow',event=>{if(event.persisted) {
+  if(storedSession()) void restore(); else endSession(false);
+}});
+window.addEventListener('online',()=>{if(storedSession()) void restore();});
+function endSession(revoke=true) {
+  generation++;
+  stopJob();
+  if (revoke) { try { localStorage.removeItem(sessionKey); } catch {} }
   clearTimeout(expiry);
   const current = token;
   token = data = selection = null;
@@ -29,12 +97,12 @@ function endSession() {
   $('#list').replaceChildren();
   search.value = '';
   notice('');
-  if (current) fetch(projectUrl + '/auth/v1/logout?scope=local', {
+  if (revoke && current) fetch(projectUrl + '/auth/v1/logout?scope=local', {
     method: 'POST', headers: { apikey: publishableKey, Authorization: 'Bearer ' + current },
   }).catch(() => {});
 }
 $('#logout').onclick = endSession;
-window.addEventListener('pagehide', endSession);
+
 
 async function run(task) {
   if (locked) return;
@@ -71,9 +139,10 @@ $('#login').onsubmit = event => {
     });
     if (!response.ok) throw Object.assign(Error(), { status: 401 });
     const session = await response.json();
-    token = session.access_token;
-    expiry = setTimeout(endSession, session.expires_in * 1000);
-    try { await refresh(); } catch (error) { endSession(); throw error; }
+    generation++;
+    remember(session);
+    await refresh();
+    if (token) void watchJob('latest');
   });
 };
 
@@ -279,3 +348,69 @@ function renderOperations() {
     }));
   }
 }
+
+let timer, jobVersion=0, tracked;
+const workflowUrl='https://github.com/malqammaz/anime-library/actions/workflows/sync-library.yml';
+function stopJob() {
+  clearTimeout(timer);
+  jobVersion++;
+  tracked=null;
+  $('#jobState').textContent='';
+  $('#jobLink').href=workflowUrl;
+  $('#startJob').disabled=$('#checkJob').disabled=false;
+}
+async function watchJob(action,id) {
+  if (!token) return;
+  clearTimeout(timer);
+  const version=++jobVersion;
+  const state=$('#jobState');
+  $('#startJob').disabled=$('#checkJob').disabled=true;
+  if (action==='start') state.textContent='جارٍ إرسال طلب التشغيل…';
+  try {
+    const response=await fetch(projectUrl+'/functions/v1/admin-sync',{
+      method:'POST',headers:{apikey:publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({action,id}),signal:AbortSignal.timeout(25000)
+    });
+    const job=await response.json();
+    if (version!==jobVersion) return;
+    if (['setup','permissions'].includes(job.error)) {
+      state.textContent=job.error==='setup'?'يلزم إعداد ANIME_SYNC_TOKEN في أسرار Supabase.':'تحقق من صلاحيات رمز GitHub.';
+      return;
+    }
+    if (!response.ok) throw Error();
+    if (!job.id) {state.textContent='لا توجد مهمة متاحة.';return;}
+    const labels={queued:'في الانتظار',waiting:'في الانتظار',pending:'معلّقة',in_progress:'قيد التنفيذ',
+      success:'نجحت',failure:'فشلت',cancelled:'أُلغيت',timed_out:'انتهت المهلة',skipped:'تم تخطيها'};
+    const done=job.status==='completed'||Boolean(job.conclusion);
+    state.textContent='#'+job.id+' · '+(labels[job.conclusion || job.status] || (done?'انتهت':'بانتظار البدء'));
+    $('#jobLink').href='https://github.com/malqammaz/anime-library/actions/runs/'+job.id;
+    tracked=done?null:job.id;
+    if (tracked) timer=setTimeout(()=>watchJob('status',job.id),5000);
+    else if (action==='status' && !locked && !document.querySelector('dialog[open]')) {
+      await refresh().catch(()=>notice('انتهت المهمة. حدّث القائمة لعرض التقرير.'));
+    }
+  } catch {
+    if (version!==jobVersion) return;
+    state.textContent=tracked?'تعذّر الاتصال. سنحاول مجددًا.':'تعذّر تأكيد الحالة. تحقّق منها قبل إعادة التشغيل.';
+    if (tracked) timer=setTimeout(()=>watchJob('status',tracked),5000);
+  } finally {
+    if(version===jobVersion){
+      $('#startJob').disabled=Boolean(tracked);
+      $('#checkJob').disabled=false;
+    }
+  }
+}
+$('#startJob').onclick=()=>watchJob('start');
+$('#checkJob').onclick=()=>watchJob(tracked?'status':'latest',tracked);
+window.addEventListener('pagehide',()=>{stopJob();clearTimeout(expiry);});
+if (!/[?#&](code|error|access_token)=/.test(location.href)) void restore();
+
+if (globalThis.navigator?.serviceWorker && location.hostname==='malqammaz.github.io'){
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  const install=$('#installAdmin');
+  install.hidden=false;
+  install.onclick=async()=>{install.hidden=true;await event.prompt();};
+});

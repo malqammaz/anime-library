@@ -32,14 +32,14 @@ Deno.serve(async req => {
       if (!Number.isSafeInteger(id) || id<1) return reply({},400);
       const run = await api('runs/'+id);
       if (run.path !== '.github/workflows/sync-library.yml') return reply({},404);
-      return reply({id,status:run.status,conclusion:run.conclusion});
+      return reply({id,status:run.status,conclusion:run.conclusion,started:run.run_started_at || run.created_at,updated:run.updated_at});
     }
     if (!['latest','start'].includes(action)) return reply({},400);
     const runs = await api(workflow+'/runs?branch=main&per_page=10');
     const active = runs.workflow_runs.find((r:{status:string})=>r.status!=='completed');
     if (active || action==='latest') {
       const run = active || runs.workflow_runs[0];
-      return reply(run?{id:run.id,status:run.status,conclusion:run.conclusion}:{status:'empty'});
+      return reply(run?{id:run.id,status:run.status,conclusion:run.conclusion,started:run.run_started_at || run.created_at,updated:run.updated_at}:{status:'empty'});
     }
     const run = await api(workflow+'/dispatches',JSON.stringify({ref:'main'}));
     if (!Number.isSafeInteger(run.workflow_run_id)) throw Error('github');

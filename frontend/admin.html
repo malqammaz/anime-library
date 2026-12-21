@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://kkeccyhbpwevqfxpvuek.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://kkeccyhbpwevqfxpvuek.supabase.co; img-src https: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="/anime-library/admin.webmanifest">
 <meta name="theme-color" content="#0c0c0e">
 <link rel="apple-touch-icon" href="/anime-library/icon-192.png">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="./admin.css">
 </head>
 <body>
-<header><a href="/anime-library/app/"><span>▶</span> مكتبة الأنمي</a><button hidden id="logout">تسجيل الخروج</button></header>
+<header><a href="/anime-library/app/"><span>▶</span> مكتبة الأنمي</a></header>
 <main>
 <button hidden id="installAdmin">تثبيت تطبيق الإدارة</button>
 <p hidden id="installHelp" role="status">افتح هذه الصفحة في Chrome، ثم من قائمة ⋮ اختر «إضافة إلى الشاشة الرئيسية» ثم «تثبيت». على iPhone استخدم قائمة المشاركة في Safari.</p>
@@ -44,23 +44,46 @@
 </form>
 <output role="status"></output>
 <section hidden id="library">
-  <h1>إدارة المكتبة</h1>
-  <p id="stats"></p>
-  <div class="bar actions">
-    <button id="create" class="primary">إضافة أنمي</button>
-    <button id="sync">طلب مزامنة الكل</button>
-    <button id="backup">نسخ بيانات المكتبة</button>
+  <nav aria-label="أقسام الإدارة"><button data-page="0" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>الرئيسية</button>
+<button data-page="1" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z"/></svg>الأنميات</button>
+<button data-page="2" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>العمليات</button>
+<button data-page="3" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 18h10m4 0h4M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>الإعدادات</button></nav>
+  <div data-view="0">
+    <h1>نظرة عامة</h1>
+    <div id="stats"></div>
   </div>
-  <section class="job">
+  <section data-view="0 2" class="job">
     <div class="bar"><b>مزامنة GitHub</b><button id="startJob" class="primary">تشغيل الآن</button></div>
-    <p id="jobState" role="status"></p>
+    <p id="jobState" role="status"></p><p id="timing"></p>
     <div class="bar"><a id="jobLink" href="https://github.com/malqammaz/anime-library/actions/workflows/sync-library.yml" target="_blank" rel="noopener">عرض في GitHub</a><button id="checkJob">تحقق من الحالة</button></div>
     <small>شغّل الآن لتنفيذ الطلبات المعلّقة. تتحدّث الحالة كل ٥ ثوانٍ حتى انتهاء التشغيل.</small>
   </section>
-  <details><summary>سجل المزامنة والتخزين</summary><div id="reports"></div></details>
-  <details><summary>النسخ الاحتياطية</summary><p>تشمل البيانات والروابط فقط. تستعيد العناصر الناقصة دون استبدال الموجود. قد تحتاج ملفات الفيديو المحذوفة إلى إعادة تنزيل.</p><div id="backups"></div></details>
-  <div class="bar"><input type="search" aria-label="بحث" placeholder="ابحث باسم الأنمي"><button id="refresh">تحديث</button></div>
-  <div id="list"></div>
+
+  <section data-view="0"><h2>تحتاج إلى مراجعة</h2><div id="issues"></div></section>
+  <section data-view="1" hidden>
+    <div class="bar"><h1>الأنميات</h1><button id="create" class="primary">＋ إضافة أنمي</button></div>
+    <div class="filters">
+      <div class="bar"><input type="search" aria-label="بحث" placeholder="ابحث بالاسم أو السلسلة"><button id="refresh">تحديث</button></div>
+      <div class="bar"><select id="filter" aria-label="تصفية الأنميات">
+        <option value="all">كل الأنميات</option><option value="ongoing">مستمر</option><option value="completed">مكتمل</option>
+        <option value="paused">متوقف مؤقتًا</option><option value="missing">حلقات ناقصة</option>
+        <option value="mirror">بلا نسخة GitHub</option><option value="error">أخطاء</option>
+      </select><small id="count"></small></div>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section data-view="2" hidden>
+    <button id="sync">طلب مزامنة الكل</button>
+    <p>يُضاف الطلب إلى قائمة الانتظار. اختر «تشغيل الآن» لبدء المزامنة.</p>
+    <h2>سجل المزامنة والتخزين</h2><div id="reports"></div>
+  </section>
+  <section data-view="3" hidden>
+    <h1>الإعدادات</h1>
+    <button id="backup">نسخ بيانات المكتبة</button>
+    <details><summary>النسخ الاحتياطية</summary><p>تشمل البيانات والروابط فقط. تستعيد العناصر الناقصة دون استبدال الموجود. قد تحتاج ملفات الفيديو المحذوفة إلى إعادة تنزيل.</p><div id="backups"></div></details>
+
+    <button hidden class="danger" id="logout">تسجيل الخروج</button>
+  </section>
 </section>
 </main>
 <dialog aria-labelledby="title">
@@ -74,16 +97,17 @@
 <dialog id="editor" aria-labelledby="heading">
   <form id="edit">
     <h2 id="heading"></h2>
-    <label>اسم الأنمي<input id="name" dir="auto" required maxlength="250"></label>
+    <div class="tabs"><button type="button" data-tab="info">المعلومات</button><button type="button" data-tab="sources">المصادر</button><button type="button" data-tab="schedule">المزامنة</button></div>
+    <div id="info" data-panel><label>اسم الأنمي<input id="name" dir="auto" required maxlength="250"></label>
     <label>اسم السلسلة<input id="series" maxlength="150" dir="auto" placeholder="اختياري"></label>
     <label>غلاف مخصص<input type="url" id="cover" dir="ltr" maxlength="2048" pattern="https://.+" placeholder="https://…"></label>
     <p>اتركه فارغًا لاستخدام غلاف المصدر.</p>
-    <fieldset><legend>جدول المزامنة</legend>
+    </div><fieldset data-panel id="schedule" hidden><legend>جدول المزامنة</legend>
     <div class="pair"><label>الحالة<select id="state"><option value="ongoing">مستمر</option><option value="completed">مكتمل</option><option value="paused">إيقاف مؤقت</option></select></label>
     <label>إجمالي الحلقات<input type="number" min="1" max="10000" id="total" placeholder="غير معروف"></label></div>
     <label>موعد الحلقة القادمة بتوقيت جهازك<input id="nextDate" type="datetime-local" dir="ltr"></label>
     <p>يتوقف الفحص الدوري للمكتمل عند توفر العدد المحدد. يمكنك طلب مزامنة يدوية في أي وقت.</p></fieldset>
-    <fieldset><legend>مصادر الفيديو</legend>
+    <fieldset data-panel id="sources" hidden><legend>مصادر الفيديو</legend>
     <label>المصدر الأول للتنزيل<select id="preferred"><option value="">تلقائي · آخر مصدر ناجح</option><option value="yalanime">Yalanime</option><option value="anime_slayer">Anime Slayer</option><option value="anime4up">Anime4up</option></select></label>
     <p>أضف رابطًا واحدًا على الأقل. امسح الرابط لتعطيل المصدر.</p>
     <label>Yalanime<input type="url" dir="ltr" id="yalanime" placeholder="https://yalanime.com/anime/…"></label>
@@ -94,6 +118,12 @@
     <small id="editError" role="alert"></small>
     <div class="bar savebar"><button type="button" id="dismiss">إلغاء</button><button class="primary">حفظ</button></div>
   </form>
+</dialog>
+<dialog id="retry" aria-labelledby="retryTitle">
+  <form id="retryForm"><h2 id="retryTitle">إعادة جلب حلقة</h2><p id="retryName" dir="auto"></p>
+  <label>رقم الحلقة<input required inputmode="decimal" dir="ltr" id="retryNumber" autocomplete="off"></label>
+  <small id="retryError" role="alert"></small>
+  <div class="bar"><button type="button" id="retryCancel">إلغاء</button><button class="primary">إضافة للانتظار</button></div></form>
 </dialog>
 <script type="module" src="./admin.js"></script>
 <script type="module" src="./recovery.js"></script>

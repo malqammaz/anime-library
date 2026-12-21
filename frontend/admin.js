@@ -9,9 +9,79 @@ if (window.top !== window.self) {
   throw Error('Open the admin page directly');
 }
 
+let toast;
 function notice(message) {
+  clearTimeout(toast);
   $('output').textContent = message;
-  if (message) $('output').scrollIntoView({ block: 'nearest' });
+  if (message && token && !locked) toast=setTimeout(()=>notice(''),4200);
+  else if (message && token && !message.startsWith('جارٍ')) toast=setTimeout(()=>notice(''),5200);
+}
+function page(index) {
+  for(const el of document.querySelectorAll('[data-view]')) el.hidden=!el.dataset.view.split(' ').includes(index);
+  for(const el of document.querySelectorAll('[data-page]')) {
+    if(el.dataset.page===index) el.setAttribute('aria-current','page');
+    else el.removeAttribute('aria-current');
+  }
+  window.scrollTo?.(0,0);
+}
+for(const el of document.querySelectorAll('[data-page]')) el.onclick=()=>page(el.dataset.page);
+function showPanel(name) {
+  for(const panel of document.querySelectorAll('[data-panel]')) panel.hidden=panel.id!==name;
+  for(const tab of document.querySelectorAll('[data-tab]')) tab.setAttribute('aria-pressed',String(tab.dataset.tab===name));
+  $('#editor').scrollTop=0;
+}
+for(const tab of document.querySelectorAll('[data-tab]')) tab.onclick=()=>showPanel(tab.dataset.tab);
+$('#edit').addEventListener('invalid',event=>{
+  const first=$('#edit').querySelector(':invalid');
+  if(event.target===first) showPanel(first.closest('[data-panel]').id);
+},true);
+function gapsOf(row) {
+  const have=new Set(row.numbers.map(Number));
+  const end=Math.min(10000,Math.max(0,row.status==='completed'?Number(row.total)||0:0,...have));
+  return Array.from({length:end},(_,i)=>i+1).filter(n=>!have.has(n));
+}
+function overview(){
+  const stats=$('#stats'), issues=$('#issues');
+  stats.replaceChildren();
+  issues.replaceChildren();
+  const needs=data.anime.filter(r=>r.error||r.unmirrored?.length||r.gaps.length);
+  for(const [label,value,dest] of [['أنمي',data.anime.length,'1'],['حلقة',data.anime.reduce((n,r)=>n+r.numbers.length,0),'1'],['طلب معلّق',data.requests,'2'],['بانتظار الحذف',data.pending,'2']]){
+    const item=button('',()=>page(dest));
+    const num=document.createElement('b');
+    num.textContent=value;
+    item.append(num,label);
+    stats.append(item);
+  }
+  if(!needs.length) line(issues,'لا توجد أخطاء أو حلقات ناقصة مسجلة.');
+  for(const row of needs){
+    const link=button('',()=>{
+      search.value=row.title;
+      $('#filter').value='all';
+      page('1'); render();
+    });
+    const title=document.createElement('b');
+    title.dir='auto';title.textContent=row.title;
+    link.append(title);
+    line(link,[row.error && 'خطأ في المزامنة',row.gaps.length && 'ناقصة '+row.gaps.length,row.unmirrored?.length && 'بلا نسخة '+row.unmirrored.length].filter(Boolean).join(' · '));
+    issues.append(link);
+  }
+}
+function retryEpisode(row,value){
+  const box=$('#retry');
+  $('#retryName').textContent=row.title;
+  $('#retryNumber').value=value||'';
+  $('#retryError').textContent='';
+  $('#retryCancel').onclick=()=>box.close();
+  $('#retryForm').onsubmit=event=>{
+    event.preventDefault();
+    const episode=$('#retryNumber').value.trim().replace(/[٠-٩]/g,n=>'٠١٢٣٤٥٦٧٨٩'.indexOf(n)).replace('٫','.');
+    if(!/^\d{1,5}(?:\.\d{1,3})?$/.test(episode)){
+      $('#retryError').textContent='أدخل رقم حلقة صحيحًا.';return;
+    }
+    box.close();queue(row.id,episode);
+  };
+  box.showModal();
+  $('#retryNumber').focus();
 }
 const sessionKey = 'anime.admin.session.v1';
 let generation = 0;
@@ -91,6 +161,7 @@ function endSession(revoke=true) {
   $('#reports').replaceChildren();
   $('#backups').replaceChildren();
   $('#stats').textContent = '';
+  $('#issues').replaceChildren(); $('#retry').close(); $('#filter').value='all'; page('0');
   $('#login').reset();
   $('#login').hidden = false;
   $('#library').hidden = $('#logout').hidden = true;
@@ -153,9 +224,8 @@ async function refresh(message = '') {
   data = result;
   $('#login').hidden = true;
   $('#library').hidden = $('#logout').hidden = false;
-  $('#stats').textContent = data.anime.length + ' أنمي · ' +
-    data.anime.reduce((sum, row) => sum + row.numbers.length, 0) + ' حلقة · ' +
-    data.pending + ' ملف بانتظار الحذف · ' + data.requests + ' طلب مزامنة معلّق';
+  for(const row of data.anime) row.gaps=gapsOf(row);
+  overview();
   renderOperations();
   render();
   notice(message);
@@ -168,6 +238,8 @@ function render() {
   list.replaceChildren();
   for (const row of data.anime) {
     if (!(row.title + ' ' + (row.series || '')).toLowerCase().includes(search.value.trim().toLowerCase())) continue;
+    const filter=$('#filter').value||'all';
+    if(filter!=='all' && !(filter==='missing'?row.gaps.length:filter==='mirror'?row.unmirrored?.length:filter==='error'?row.error:(row.status||'ongoing')===filter)) continue;
     const card = document.createElement('article');
     card.innerHTML = '<div><b dir="auto"></b><p></p></div><div class="bar"><select aria-label="رقم الحلقة"></select><button disabled>حذف الحلقة</button><button class="danger">حذف الأنمي كاملًا</button></div>';
     card.querySelector('b').textContent = row.title;
@@ -182,13 +254,7 @@ function render() {
     card.querySelector('.danger').onclick = () => ask(row, null);
     const controls = card.querySelector('.bar');
     controls.prepend(button('تعديل', () => edit(row)), button('مزامنة', () => queue(row.id)),
-      button('إعادة جلب حلقة', () => {
-        const input = prompt('رقم الحلقة المطلوب جلبها من المصدر', picker.value);
-        if (input === null) return;
-        const episode = input.trim().replace(/[٠-٩]/g, n => '٠١٢٣٤٥٦٧٨٩'.indexOf(n));
-        if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(episode)) return notice('أدخل رقم حلقة صحيحًا.');
-        queue(row.id, episode);
-      }));
+      button('إعادة جلب حلقة',()=>retryEpisode(row,picker.value)));
     const removal = document.createElement('details');
     removal.className = 'removal';
     removal.innerHTML = '<summary>خيارات الحذف</summary><div class="delete-actions"></div>';
@@ -197,22 +263,35 @@ function render() {
       single.textContent = picker.value ? 'حذف الحلقة ' + picker.value : 'حذف الحلقة';
     });
     card.append(removal);
-    const existing = new Set(row.numbers.map(Number));
-    const end = Math.min(10000, Math.max(0, row.status === 'completed' ? Number(row.total) || 0 : 0, ...existing));
-    const gaps = Array.from({length:end}, (_, i) => i+1).filter(n => !existing.has(n));
-    const info = card.querySelector('div');
-    line(info, [states[row.status], row.series, row.total && 'الإجمالي ' + row.total,
+    const gaps=row.gaps;
+    const info=card.querySelector('div');
+    info.className='show';
+    const poster=document.createElement('div');
+    poster.className='poster';poster.textContent=row.title.slice(0,1);
+    const url=row.cover||row.image;
+    if(url?.startsWith('https://')){
+      const image=document.createElement('img');
+      image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';
+      image.onerror=()=>image.remove();image.src=url;poster.append(image);
+    }
+    const badge=document.createElement('small');
+    badge.className='badge '+(row.status||'ongoing');
+    badge.textContent=states[row.status]||states.ongoing;
+    info.prepend(poster);info.append(badge);
+    line(info, [row.series, row.total && 'الإجمالي ' + row.total,
       row.next && 'القادمة ' + date(row.next)].filter(Boolean).join(' · '));
     if (row.synced) line(info, 'آخر نجاح · ' + date(row.synced));
-    if (row.error) line(info, row.error);
-    if (gaps.length) line(info, 'حلقات ناقصة · ' + gaps.join('، '));
-    if (row.unmirrored?.length) line(info, 'بلا نسخة GitHub · ' + row.unmirrored.join('، '));
+    if (row.error) line(card, row.error);
+    if (gaps.length) line(card, 'حلقات ناقصة · ' + gaps.join('، '));
+    if (row.unmirrored?.length) line(card, 'بلا نسخة GitHub · ' + row.unmirrored.join('، '));
     list.append(card);
   }
+  $('#count').textContent=list.childElementCount+' من '+data.anime.length;
   if (!list.childElementCount) list.textContent = data.anime.length ? 'لا توجد نتائج.' : 'المكتبة فارغة.';
 }
 search.oninput = () => { if (data) render(); };
 
+$('#filter').onchange=()=>{if(data)render();};
 function ask(row, number) {
   selection = { id: row.id, number, revision: data.revision };
   $('#title').textContent = row.title;
@@ -272,6 +351,7 @@ $('#backup').onclick = () => operate('backup', {}, 'تم حفظ نسخة من ب
 $('#create').onclick = () => edit();
 $('#dismiss').onclick = () => $('#editor').close();
 function edit(row) {
+  showPanel('info');
   $('#heading').textContent = row ? 'تعديل الأنمي' : 'إضافة أنمي';
   $('#editError').textContent = '';
   $('#series').value = row?.series ?? '';
@@ -289,9 +369,10 @@ function edit(row) {
     const payload = {id:row?.id ?? null, title:$('#name').value.trim(),
       yalanime:$('#yalanime').value.trim(), anime_slayer:$('#anime_slayer').value.trim(), anime4up:$('#anime4up').value.trim()};
     if (!payload.title || !(payload.yalanime || payload.anime_slayer || payload.anime4up))
-      return alert('أدخل اسمًا ورابط مصدر واحدًا على الأقل.');
+      { showPanel(payload.title?'sources':'info'); $('#editError').textContent='أدخل اسمًا ورابط مصدر واحدًا على الأقل.';return; }
     const preferred = $('#preferred').value;
     if (preferred && !payload[preferred]) {
+      showPanel('sources');
       $('#editError').textContent = 'أضف رابط المصدر الأول أو اختر الوضع التلقائي.';
       return;
     }
@@ -355,7 +436,7 @@ function stopJob() {
   clearTimeout(timer);
   jobVersion++;
   tracked=null;
-  $('#jobState').textContent='';
+  $('#jobState').textContent=''; $('#jobState').className=''; $('#timing').textContent='';
   $('#jobLink').href=workflowUrl;
   $('#startJob').disabled=$('#checkJob').disabled=false;
 }
@@ -384,6 +465,11 @@ async function watchJob(action,id) {
     const done=job.status==='completed'||Boolean(job.conclusion);
     state.textContent='#'+job.id+' · '+(labels[job.conclusion || job.status] || (done?'انتهت':'بانتظار البدء'));
     $('#jobLink').href='https://github.com/malqammaz/anime-library/actions/runs/'+job.id;
+    state.className=done?(job.conclusion==='success'?'success':'failed'):'running';
+    const now=Date.now();
+    const seconds=Math.max(0,Math.floor(((done?Date.parse(job.updated):now)-Date.parse(job.started))/1000));
+    $('#timing').textContent=(Number.isFinite(seconds)?'المدة '+Math.floor(seconds/60)+' د '+seconds%60+' ث · ':'')+
+      'آخر تحقق '+new Date(now).toLocaleTimeString('ar-JO');
     tracked=done?null:job.id;
     if (tracked) timer=setTimeout(()=>watchJob('status',job.id),5000);
     else if (action==='status' && !locked && !document.querySelector('dialog[open]')) {

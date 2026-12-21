@@ -34,9 +34,9 @@ test('admin cards and dialogs fit mobile screens', {skip: !process.env.GITHUB_AC
     await page.fill('#email','test@example.org');
     await page.fill('#password','fixture');
     await page.click('#login .primary');
-    await page.waitForSelector('article');
+    await page.waitForSelector('#stats button');
     await page.reload();
-    await page.waitForSelector('article');
+    await page.waitForSelector('#stats button');
     await page.clock.install();
     await page.click('#startJob');
     await page.waitForFunction(()=>document.querySelector('#jobState').textContent.includes('77'));
@@ -44,6 +44,15 @@ test('admin cards and dialogs fit mobile screens', {skip: !process.env.GITHUB_AC
     await page.waitForFunction(()=>document.querySelector('#jobState').textContent.includes('نجحت'));
     await page.clock.fastForward(15000);
     assert.deepEqual(await page.evaluate(()=>window.calls),[['latest',undefined],['start',undefined],['status',77]]);
+    await page.click('[data-page="2"]');
+    await page.waitForSelector('#sync');
+    await page.click('[data-page="1"]');
+    await page.selectOption('#filter','missing');
+    assert.equal(await page.locator('article').count(),0);
+    await page.selectOption('#filter','ongoing');
+    await page.click('article .bar button:nth-child(3)');
+    await page.fill('#retryNumber','٣');
+    await page.click('#retryCancel');
     for (const width of [320,360,390,412,600,768,1280]) {
       await page.setViewportSize({width,height:680});
       const fits = async selector => assert.ok(await page.$eval(selector,
@@ -56,10 +65,14 @@ test('admin cards and dialogs fit mobile screens', {skip: !process.env.GITHUB_AC
       await page.click('#cancel');
       await page.click('article .bar button');
       await fits('#editor');
+      await page.click('[data-tab="schedule"]');
+      await fits('#editor');
+      await page.click('[data-tab="sources"]');
       await page.fill('#anime4up','https://example.org/' + 'x'.repeat(200));
       await page.click('#dismiss');
       await page.click('.removal summary');
     }
+    await page.click('[data-page="3"]');
     await page.click('#logout');
     assert.equal(await page.evaluate(()=>localStorage.getItem('anime.admin.session.v1')),null);
   } finally { await browser.close(); }

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://kkeccyhbpwevqfxpvuek.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>إدارة مكتبة الأنمي</title>
@@ -24,8 +24,7 @@
 <form hidden id="recover">
   <small>إدارة المكتبة</small>
   <h1>استعادة كلمة المرور</h1>
-  <p>أدخل بريد حساب المكتبة ثم افتح رابط الاستعادة على الجهاز نفسه وفي المتصفح نفسه.</p></fieldset>
-    <small id="editError" role="alert"></small>
+  <p>أدخل بريد حساب المكتبة ثم افتح رابط الاستعادة على الجهاز نفسه وفي المتصفح نفسه.</p>
   <label>البريد الإلكتروني<input dir="ltr" id="address" type="email" required autocomplete="email"></label>
   <button class="primary">إرسال رابط الاستعادة</button>
   <button class="link back" type="button">العودة لتسجيل الدخول</button>
@@ -82,6 +81,8 @@
     <label>Anime Slayer<input type="url" dir="ltr" id="anime_slayer" placeholder="https://animeslayer.to/e/…"></label>
     <label>Anime4up<input type="url" dir="ltr" id="anime4up" placeholder="https://anime4up.boats/?anime=…"></label>
     <p>يمكنك لصق رابط حلقة من Anime4up لجلب قائمة حلقات الأنمي نفسه.</p>
+    </fieldset>
+    <small id="editError" role="alert"></small>
     <div class="bar savebar"><button type="button" id="dismiss">إلغاء</button><button class="primary">حفظ</button></div>
   </form>
 </dialog>

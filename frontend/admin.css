@@ -31,7 +31,7 @@ article p{font-size:.9rem;margin:0}
 article .bar{flex-wrap:wrap}
 select{flex:1}
 .danger{color:#ff9999;background:transparent;border-color:#73373b}
-@media(max-width:650px){article .bar{width:100%}.danger{width:100%}article .bar button:not(.danger){flex:1}}
+
 button.link{background:transparent;border:none;color:#ff9999;margin-top:.6rem}button.link:hover{text-decoration:underline}
 
 .actions{flex-wrap:wrap;margin-bottom:1rem}
@@ -42,7 +42,7 @@ summary{cursor:pointer;font-weight:bold}
 #edit{padding:0;margin:0;border:none}
 #library a{color:#ff9999;text-decoration:underline}
 article .bar{max-width:100%}
-@media(max-width:650px){article .bar>*{min-width:0}.actions button{flex:auto}article div:first-child{flex-basis:100%}}
+
 
 #editor{width:min(94%,570px);max-height:90dvh;overflow:auto;padding-bottom:0}
 #edit{width:100%}
@@ -55,3 +55,54 @@ article .bar{max-width:100%}
 .savebar{position:sticky;bottom:0;background:#19191d;padding:.8rem 0;border-top:1px solid #414149}
 .savebar button{flex:1}
 @media(max-width:420px){.pair{grid-template-columns:1fr}}
+
+html:has(dialog[open]){overflow:hidden}
+dialog{overflow-wrap:anywhere;overscroll-behavior:contain;max-height:94dvh}
+#editor{scroll-padding-bottom:6rem}
+#edit label{display:block}
+#edit input,#edit select{max-width:100%;min-width:0}
+#edit input[type=datetime-local]{appearance:none}
+#editError:not(:empty){display:block;padding:.6rem 0}
+button,summary{touch-action:manipulation}
+button{white-space:normal;overflow-wrap:anywhere}
+#backups button{margin:.4rem 0;max-width:100%}
+article{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}
+article b{font-size:1.13rem}
+article .bar,.delete-actions,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+article .bar>*,.actions>*{min-width:0;width:100%}
+article .bar button:first-child{background:#412127;border-color:#84343d;color:#ffd6da}
+article .bar select{grid-area:2/1}
+.removal{border:none;border-top:1px solid #333339;border-radius:0;margin:0;padding:0}
+.removal summary{color:#ffabab;font-size:.9rem;padding:.75rem 0 .35rem;min-height:44px}
+.delete-actions{margin-top:.5rem}
+.actions .primary{grid-column:1/-1}
+@media(min-width:720px){
+  .actions{grid-template-columns:repeat(3,1fr)}
+  .actions .primary{grid-column:auto}
+  article .bar{grid-template-columns:repeat(4,minmax(0,1fr))}
+  article .bar select{grid-area:1/3}
+}
+@media(max-width:600px){
+  :root{font-size:16px}
+  header,main{width:calc(100% - 1.5rem)}
+  header{padding:.7rem 0;gap:.4rem}
+  h1{font-size:1.55rem}
+  h2{font-size:1.3rem}
+  button,select,input{min-height:48px;padding:.55rem .45rem}
+  article,details,form{padding:.85rem}
+  article{padding-bottom:.5rem}
+  main>form{margin:4vh auto}
+  #library>p{font-size:.93rem}
+  #backups button{width:100%}
+  dialog,#editor{padding:1rem;max-width:100%;width:100%}
+  #editor{height:100dvh;max-height:100dvh;border:0;border-radius:0;padding-bottom:0}
+  #edit fieldset{padding:.65rem;margin-inline:0}
+  .savebar{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}
+  dialog:not(#editor){width:94%;padding:.9rem}
+  dialog .bar>*{flex:1;min-width:0}
+  #edit input,#edit select{scroll-margin-block:1rem}
+}
+@media(max-width:350px){
+  .actions,.delete-actions{grid-template-columns:1fr}
+  header button{font-size:.9rem}
+}

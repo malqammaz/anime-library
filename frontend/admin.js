@@ -120,6 +120,14 @@ function render() {
         if (!/^\d{1,5}(?:\.\d{1,3})?$/.test(episode)) return notice('أدخل رقم حلقة صحيحًا.');
         queue(row.id, episode);
       }));
+    const removal = document.createElement('details');
+    removal.className = 'removal';
+    removal.innerHTML = '<summary>خيارات الحذف</summary><div class="delete-actions"></div>';
+    removal.lastElementChild.append(single, card.querySelector('.danger'));
+    picker.addEventListener('change', () => {
+      single.textContent = picker.value ? 'حذف الحلقة ' + picker.value : 'حذف الحلقة';
+    });
+    card.append(removal);
     const existing = new Set(row.numbers.map(Number));
     const end = Math.min(10000, Math.max(0, row.status === 'completed' ? Number(row.total) || 0 : 0, ...existing));
     const gaps = Array.from({length:end}, (_, i) => i+1).filter(n => !existing.has(n));
@@ -240,6 +248,7 @@ function edit(row) {
     });
   };
   $('#editor').showModal();
+  $('#editor').scrollTop = 0;
 }
 function renderOperations() {
   const reports = $('#reports'), backups = $('#backups');

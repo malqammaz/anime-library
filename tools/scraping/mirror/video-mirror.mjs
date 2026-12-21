@@ -45,6 +45,7 @@ export async function prepareVideos(
     download = downloadMega,
     inspect = inspectVideo,
     fallback,
+    anime4up,
     requests = [],
     log = console.log,
   },
@@ -77,6 +78,7 @@ export async function prepareVideos(
     const url =
       source(show, 'yalanime') && episode.links.map((link) => megaLink(link.url)).find(Boolean);
     const alternate = fallback?.index.get(show.catalogId)?.get(numberOf(episode.number));
+    const fourth = anime4up?.index.get(show.catalogId)?.get(numberOf(episode.number));
     const fingerprint = url && createHash('sha256').update(url).digest('hex');
     const skip = url && !replacements.has(key) && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
     let directory;
@@ -84,72 +86,45 @@ export async function prepareVideos(
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
       let file;
       const options = show.provider_options;
-      const manual = options?.anime_slayer?.priority != null || options?.yalanime?.priority != null;
-      const preferSlayer = alternate && (manual
-        ? (options?.anime_slayer?.priority ?? 2) < (options?.yalanime?.priority ?? 1)
-        : (preferred.get(show.catalogId) ?? show.last_video_source) === 'anime_slayer');
-      let used = 'yalanime';
-      if (preferSlayer) {
+      const providers = ['yalanime','anime_slayer','anime4up'];
+      const manual = providers.some(name => options?.[name]?.priority != null);
+      const last = preferred.get(show.catalogId) ?? show.last_video_source;
+      const rank = name => manual ? (options?.[name]?.priority ?? providers.indexOf(name)+1)
+        : name === last ? 0 : providers.indexOf(name)+1;
+      const order = [...providers].sort((a,b) => rank(a)-rank(b));
+      const attempted = new Set();
+      const fromMega = async (raw, end, previous) => {
+        const link = megaLink(raw);
+        if (!link || attempted.has(link)) throw previous || Error('No distinct MEGA link');
+        attempted.add(link);
+        return download(link, directory, end, progress, settings.downloadMinutes);
+      };
+      let used, checked, failure;
+      for (const name of order) {
+        if (Date.now() >= deadline) throw Error('Video mirror deadline reached');
         try {
-          used = 'anime_slayer';
-          file = await fallback.download(
-            alternate,
-            numberOf(episode.number),
-            directory,
-            deadline,
-            settings.downloadMinutes,
-            (raw, end, err) => {
-              const other = megaLink(raw);
-              if (!other) throw err;
-              return download(other, directory, end, progress, settings.downloadMinutes);
-            },
-          );
+          if (name === 'yalanime' && url && !skip && !attempted.has(url)) {
+            attempted.add(url);
+            file = await retry(() => download(url, directory, deadline, progress, settings.downloadMinutes), deadline);
+          } else if (name === 'anime_slayer' && alternate) {
+            file = await fallback.download(alternate, numberOf(episode.number), directory,
+              deadline, settings.downloadMinutes, fromMega);
+          } else if (name === 'anime4up' && fourth) {
+            const raw = await anime4up.read(fourth, deadline, numberOf(episode.number));
+            file = await fromMega(raw, deadline);
+          } else continue;
+          checked = await inspect(file.path);
+          used = name;
+          break;
         } catch (error) {
-          if (!url || skip) throw Error('Preferred provider unavailable');
-          progress('Falling back to Yalanime');
+          if (name === 'yalanime' && /\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
+          failure = Error(name + ': ' + error.message.split('\n')[0].replace(/https?:\/\/\S+/g,'[URL]'));
+          progress(name + ' unavailable');
         }
       }
-      if (!file && url && !skip) {
-        progress('Downloading from MEGA');
-        try {
-          used = 'yalanime';
-          file = await retry(() => download(url, directory, deadline, progress, settings.downloadMinutes), deadline);
-        } catch (error) {
-          if (/\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
-          if (!alternate || preferSlayer) throw error;
-          progress('MEGA download failed');
-        }
-      }
-      if (!file) {
-        if (!alternate)
-          throw new Error(skip ? 'Previously blocked source; skipped' : 'No supported MEGA file link');
-        progress('Trying Anime Slayer');
-        try {
-          const tryMega = (raw, end, previousError) => {
-            const other = megaLink(raw);
-            if (!other || other === url) throw previousError;
-            progress('Trying a different MEGA file from Anime Slayer');
-            return download(other, directory, end, progress, settings.downloadMinutes);
-          };
-          used = 'anime_slayer';
-          file = await fallback.download(
-            alternate,
-            numberOf(episode.number),
-            directory,
-            deadline,
-            settings.downloadMinutes,
-            tryMega,
-          );
-        } catch (error) {
-          // Never persist temporary CDN URLs in reports.
-          throw new Error(
-            'Anime Slayer unavailable: ' +
-              error.message.split('\n')[0].replace(/https?:\/\/\S+/g, '[URL]'),
-          );
-        }
-      }
+      if (!used) throw failure || Error(skip ? 'Previously blocked source; skipped' : 'No supported video source');
       const { path, extension } = file;
-      const { size, digest } = await inspect(path);
+      const { size, digest } = checked;
       preferred.set(show.catalogId, used);
       const duplicate = assets.find(
         (a) =>
@@ -217,7 +192,8 @@ export async function prepareVideos(
     return (
       original &&
       assetKey(original) === assetKey(show) &&
-      source(original, 'anime_slayer') === source(show, 'anime_slayer')
+      source(original, 'anime_slayer') === source(show, 'anime_slayer') &&
+      source(original, 'anime4up') === source(show, 'anime4up')
     );
   }
   let linkedAssets = new Set();
@@ -233,8 +209,9 @@ export async function prepareVideos(
         if (!key || !unchanged(show)) continue;
         if (!show.title && configured.get(show.catalogId).title)
           show.title = configured.get(show.catalogId).title;
-        const candidates = fallback?.index.get(show.catalogId);
-        if (candidates) {
+        for (const provider of [fallback, anime4up]) {
+          const candidates = provider?.index.get(show.catalogId);
+          if (!candidates) continue;
           const numbers = new Set((show.episodes ??= []).map((e) => numberOf(e.number)));
           for (const number of candidates.keys()) {
             const id = jobKey(show, episodeAssetKey(key, number));
@@ -259,7 +236,8 @@ export async function prepareVideos(
           for (const link of episode.links) {
             if (link.type === linkType) link.releaseMissing = true;
           }
-          const fingerprint = blocked.get(key);
+          const fourth = anime4up?.index.get(show.catalogId)?.get(numberOf(episode.number));
+    const fingerprint = blocked.get(key);
           if (fingerprint) episode.blockedMirrorSource = fingerprint;
           continue;
         }

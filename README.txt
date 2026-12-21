@@ -120,3 +120,13 @@ deploying the cleanup worker. The worker claims each unreferenced release URL
 immediately before deletion. A concurrent restore of the same URL must retry
 after cleanup finishes. An interrupted claim expires after two minutes.
 The player hides missing release links until a later inventory confirms the file.
+
+Anime4up
+Apply supabase/anime4up.sql after release-safety.sql. Paste a series or episode
+URL from anime4up.boats into the optional anime4up field. Only the selected series
+ID is used. Existing video names and working GitHub links are preserved.
+The video mirror requires Chrome and the existing MEGA downloader. The first-party
+episode list and a supported MEGA player are required. A verification page is
+reported as an issue and is never treated as an empty series. No challenge is solved.
+To check a specific URL without saving or downloading anything, after npm ci run
+node --input-type=module -e "import {readPage} from './tools/scraping/sources/anime4up.mjs'; console.log([... (await readPage(process.argv[1],Date.now()+60000)).keys()])" "YOUR_ANIME4UP_URL"

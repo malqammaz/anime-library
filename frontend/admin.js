@@ -194,12 +194,12 @@ $('#dismiss').onclick = () => $('#editor').close();
 function edit(row) {
   $('#heading').textContent = row ? 'تعديل الأنمي' : 'إضافة أنمي';
   $('#name').value = row?.title ?? '';
-  for (const key of ['yalanime','anime_slayer']) $('#'+key).value = row?.sources?.[key] ?? '';
+  for (const key of ['yalanime','anime_slayer','anime4up']) $('#'+key).value = row?.sources?.[key] ?? '';
   $('#edit').onsubmit = event => {
     event.preventDefault();
     const payload = {id:row?.id ?? null, title:$('#name').value.trim(),
-      yalanime:$('#yalanime').value.trim(), anime_slayer:$('#anime_slayer').value.trim()};
-    if (!payload.title || !(payload.yalanime || payload.anime_slayer))
+      yalanime:$('#yalanime').value.trim(), anime_slayer:$('#anime_slayer').value.trim(), anime4up:$('#anime4up').value.trim()};
+    if (!payload.title || !(payload.yalanime || payload.anime_slayer || payload.anime4up))
       return alert('أدخل اسمًا ورابط مصدر واحدًا على الأقل.');
     $('#editor').close();
     operate('edit', payload, 'تم حفظ الأنمي.');

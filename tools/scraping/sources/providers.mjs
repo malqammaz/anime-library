@@ -3,6 +3,7 @@ import {pageKey} from '../catalog/library-merge.mjs';
 export const providers = {
   yalanime: {hosts: ['yalanime.com', 'www.yalanime.com'], path: /^\/anime\/[^/]+\/?$/},
   anime_slayer: {hosts: ['animeslayer.to'], path: /^\/e\/[\w-]+\/?$/},
+  anime4up: {hosts: ['anime4up.boats'], path: /^\/$/},
 };
 
 export function source(show, name, log) {
@@ -23,11 +24,18 @@ export function source(show, name, log) {
     report('skipped: invalid provider URL');
     return null;
   }
+  if (name === 'anime4up' && !/^\?anime=[a-f0-9]{12}(?:&ep=\d+(?:\.\d+)?)?$/.test(url.search)) {
+    report('skipped: expected ?anime=<id> with optional episode');
+    return null;
+  }
   report('processing ' + url.hostname + url.pathname);
   return url.href;
 }
 
 // Keep existing release names for Yalanime entries.
 export function assetKey(show) {
-  return pageKey(source(show, 'yalanime') || source(show, 'anime_slayer'));
+  const original = source(show, 'yalanime') || source(show, 'anime_slayer');
+  if (original) return pageKey(original);
+  const page = source(show, 'anime4up');
+  return page && 'anime4up.boats/' + new URL(page).searchParams.get('anime');
 }

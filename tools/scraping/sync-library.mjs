@@ -1,4 +1,5 @@
 import { inspectInventory, inventoryIssues, finishedRequests, reconcileReleaseLinks } from './mirror/inventory.mjs';
+import { discoverAnime4up, readPage } from './sources/anime4up.mjs';
 import { checkpointDatabase } from './catalog/checkpoint.mjs';
 import { workflowRpc } from './catalog/catalog-database.mjs';
 import { writeFile } from 'node:fs/promises';
@@ -98,10 +99,12 @@ export async function main() {
         console.log,
         mirrorIssues,
       );
+      const fourth = await discoverAnime4up(staged, Math.min(deadline, Date.now()+5*60000), mirrorIssues);
       assets ??= await storage.list();
       videos = await prepareVideos(staged, {
         requests: tasks.filter(r => !r.repair || ids.has(r.anime_id)),
         fallback: { index, download: downloadFallback },
+        anime4up: { index: fourth, read: readPage },
         storage,
         assets,
         settings,
@@ -123,7 +126,7 @@ export async function main() {
               row,
               issue.episode == null ? 'Source unavailable' : 'Video check failed: ' + issue.episode,
             );
-          else if (!configuredUrl(row, 'yalanime') && configuredUrl(row, 'anime_slayer'))
+          else if (!configuredUrl(row, 'yalanime') && (configuredUrl(row, 'anime_slayer') || configuredUrl(row, 'anime4up')))
             health(row, null);
         }
       });
@@ -137,7 +140,7 @@ export async function main() {
     const show = library.anime.find(a => a.catalogId === request.anime_id);
     if (!show) continue;
     if ((!storage && request.episode != null) ||
-        (!configuredUrl(show, 'yalanime') && !(storage && configuredUrl(show, 'anime_slayer'))))
+        (!configuredUrl(show, 'yalanime') && !(storage && (configuredUrl(show, 'anime_slayer') || configuredUrl(show, 'anime4up')))))
       mirrorIssues.push({catalogId:show.catalogId, title:show.title, episode:request.episode,
         error:'Request pending: no enabled source or video mirror'});
   }

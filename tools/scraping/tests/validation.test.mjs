@@ -5,9 +5,9 @@ import { saveCollected } from '../catalog/save-collected.mjs';
 import { episodeAssetKey, uploadedVideos } from '../mirror/assets.mjs';
 
 test('empty URLs disable a provider but a new record requires a source', () => {
-  const empty = { yalanime: ' ', anime_slayer: '' };
+  const empty = { yalanime: ' ', anime_slayer: '', anime4up: '' };
   assert.equal(parseSources(null, empty).error, 'URL');
-  assert.deepEqual(parseSources(1, empty).changes, { yalanime: null, anime_slayer: null });
+  assert.deepEqual(parseSources(1, empty).changes, { yalanime: null, anime_slayer: null, anime4up: null });
   assert.equal(
     parseSources(1, { ...empty, yalanime: 'https://example.org/anime/test' }).error,
     'yalanime',
@@ -24,6 +24,7 @@ test('settings validate provider options without mutating previous settings', ()
     provider_options: {
       yalanime: { enabled: true, priority: 1 },
       anime_slayer: { enabled: false, priority: 2 },
+      anime4up: { enabled: true, priority: 3 },
     },
   };
   assert.equal(parseSettings(settings, previous).provider_options.future.enabled, true);

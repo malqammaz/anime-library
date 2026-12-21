@@ -18,7 +18,7 @@ export function parseSettings(settings, previousOptions) {
   const options = { ...previousOptions };
   for (const name of names) {
     const { enabled, priority } = provider_options[name] ?? {};
-    if (typeof enabled !== 'boolean' || ![1, 2].includes(priority)) return null;
+    if (typeof enabled !== 'boolean' || ![1, 2, 3].includes(priority)) return null;
     options[name] = { enabled, priority };
   }
   return {

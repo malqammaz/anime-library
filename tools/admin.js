@@ -45,6 +45,7 @@ async function load() {
     priority.id = name + '-priority';
     priority.add(new Option('الأول', '1'));
     priority.add(new Option('الثاني', '2'));
+    priority.add(new Option('الثالث', '3'));
     label.append(priority);
     $('providers').append(label);
   }

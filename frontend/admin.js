@@ -405,12 +405,37 @@ $('#checkJob').onclick=()=>watchJob(tracked?'status':'latest',tracked);
 window.addEventListener('pagehide',()=>{stopJob();clearTimeout(expiry);});
 if (!/[?#&](code|error|access_token)=/.test(location.href)) void restore();
 
-if (globalThis.navigator?.serviceWorker && location.hostname==='malqammaz.github.io'){
-  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+const adminRoot='/anime-library/admin/';
+if (location.hostname==='malqammaz.github.io' && location.pathname==='/anime-library/admin.html'
+    && !location.search && !location.hash) {
+  location.replace(adminRoot);
 }
-window.addEventListener('beforeinstallprompt',event=>{
-  event.preventDefault();
-  const install=$('#installAdmin');
+if (globalThis.navigator?.serviceWorker && location.pathname.startsWith(adminRoot)) {
+  navigator.serviceWorker.register(adminRoot+'sw.js',{scope:adminRoot}).catch(()=>{
+    $('#installHelp').hidden=false;
+  });
+}
+const install=$('#installAdmin');
+let promptEvent;
+if (window.matchMedia && !window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone) {
   install.hidden=false;
-  install.onclick=async()=>{install.hidden=true;await event.prompt();};
-});
+  install.onclick=async()=>{
+    if (!promptEvent) {
+      $('#installHelp').hidden=!$('#installHelp').hidden;
+      return;
+    }
+    const pending=promptEvent;
+    promptEvent=null;
+    await pending.prompt();
+    if ((await pending.userChoice).outcome==='accepted') install.hidden=true;
+  };
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    promptEvent=event;
+    install.hidden=false;
+    $('#installHelp').hidden=true;
+  });
+  window.addEventListener('appinstalled',()=>{
+    install.hidden=$('#installHelp').hidden=true;
+  });
+}

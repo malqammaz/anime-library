@@ -3,7 +3,7 @@ import { projectUrl, publishableKey } from '../supabase-client.js';
 const $ = selector => document.querySelector(selector);
 const login = $('#login'), recover = $('#recover'), reset = $('#reset');
 const key = 'anime-library.recovery.v1';
-const callback = location.origin + location.pathname;
+const callback = location.origin + (location.pathname==='/anime-library/admin/' ? '/anime-library/admin.html' : location.pathname);
 let access, timer, busy = false;
 const encode = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 

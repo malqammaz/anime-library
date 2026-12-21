@@ -6,13 +6,18 @@ const episode = () => import('../views/EpisodeSourcesView.vue');
 const settings = () => import('../views/SettingsView.vue');
 
 // GitHub Pages serves 404.html for direct links to client-side routes.
-const base = import.meta.env.BASE_URL;
+const root = import.meta.env.BASE_URL;
+const base = import.meta.env.PROD ? root + 'app/' : root;
+if (location.pathname === root || location.pathname === root + 'index.html') {
+  history.replaceState(history.state, '', base + location.search + location.hash);
+}
 const url = new URL(location.href);
 const forwarded = url.searchParams.get('__route');
 if (forwarded) {
   const target = new URL(forwarded, url.origin);
-  if (target.origin === url.origin && target.pathname.startsWith(base)) {
-    history.replaceState(history.state, '', target.pathname + target.search + target.hash);
+  if (target.origin === url.origin && target.pathname.startsWith(root)) {
+    const path = target.pathname.startsWith(base) ? target.pathname : base + target.pathname.slice(root.length);
+    history.replaceState(history.state, '', path + target.search + target.hash);
   }
 } else {
   const legacy = url.hash.replace(/^#\/?/, '/');

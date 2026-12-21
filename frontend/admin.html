@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://kkeccyhbpwevqfxpvuek.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="manifest" href="./admin.webmanifest">
+<link rel="manifest" href="/anime-library/admin.webmanifest">
 <meta name="theme-color" content="#0c0c0e">
-<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="/anime-library/icon-192.png">
 <title>إدارة مكتبة الأنمي</title>
 <link rel="icon" href="/site-icon.svg">
 <link rel="stylesheet" href="./admin.css">
 </head>
 <body>
-<header><a href="./"><span>▶</span> مكتبة الأنمي</a><button hidden id="logout">تسجيل الخروج</button></header>
+<header><a href="/anime-library/app/"><span>▶</span> مكتبة الأنمي</a><button hidden id="logout">تسجيل الخروج</button></header>
 <main>
 <button hidden id="installAdmin">تثبيت تطبيق الإدارة</button>
+<p hidden id="installHelp" role="status">افتح هذه الصفحة في Chrome، ثم من قائمة ⋮ اختر «إضافة إلى الشاشة الرئيسية» ثم «تثبيت». على iPhone استخدم قائمة المشاركة في Safari.</p>
 <form id="login">
   <small>لوحة الإدارة</small>
   <h1>تسجيل الدخول</h1>

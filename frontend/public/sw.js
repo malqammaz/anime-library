@@ -6,6 +6,7 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const nam
 self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==scope.origin||!url.pathname.startsWith(scope.pathname))return;
+ if(url.pathname.startsWith(scope.pathname+'admin/')||url.pathname===scope.pathname+'admin.html')return;
  if(request.mode==='navigate'){
    // Keep a successful home shell for offline SPA navigation, never cache episode-player HTML under home.
    event.respondWith((async()=>{const cache=await caches.open(CACHE);try{const response=await fetch(request);if(response.ok&&url.pathname===scope.pathname)await cache.put(scope.href,response.clone());return response;}catch{if(url.pathname.endsWith('/video-player.html'))return new Response('Video requires an internet connection.',{status:503});return await cache.match(scope.href)||new Response('Offline',{status:503});}})());return;

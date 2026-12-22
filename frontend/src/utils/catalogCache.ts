@@ -1,7 +1,10 @@
 import { normalizeLibrary } from '../../../library-data.js';
 import type { Library } from '../types/library.ts';
 
+import type { SeasonLinks } from './seasons.ts';
+
 export interface CatalogSnapshot {
+  seasons?: SeasonLinks;
   revision: number | null;
   document: Library;
 }
@@ -13,7 +16,9 @@ export function validRevision(value: unknown): value is number {
 }
 export function decodeCatalog(value: unknown): CatalogSnapshot {
   if (!value || typeof value !== 'object' || !('document' in value) || !('revision' in value) || !validRevision(value.revision)) throw new Error('Invalid catalog response');
-  return { revision: value.revision, document: normalizeLibrary(value.document) };
+  const seasons = 'seasons' in value && value.seasons && typeof value.seasons === 'object'
+    ? value.seasons as SeasonLinks : undefined;
+  return { revision: value.revision, document: normalizeLibrary(value.document), seasons };
 }
 export function readCatalogCache(storage: Pick<Storage, 'getItem'>): CatalogSnapshot | null {
   try {

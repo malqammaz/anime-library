@@ -59,7 +59,7 @@ export function normalizeLibrary(data) {
 export function parseLibraryRoute(hash, library) {
   const byId = hash.match(/^#anime-id\/([1-9]\d*)(?:\/episode\/([^/]*))?$/);
   if (byId) {
-    const ai = library.anime.findIndex(anime => anime.catalogId === byId[1]);
+    const ai = library.anime.findIndex(anime => anime.catalogId === byId[1] || anime.seasonIds?.includes(byId[1]));
     if (ai === -1) return byId[2] === undefined ? {} : {missingEpisode:true};
     if (byId[2] === undefined) return {ai, ei: undefined};
 
@@ -69,7 +69,10 @@ export function parseLibraryRoute(hash, library) {
     } catch {
       return {ai, missingEpisode:true};
     }
-    const ei = library.anime[ai].episodes.findIndex(episode => String(episode.number) === number);
+    const ei = library.anime[ai].episodes.findIndex(episode =>
+      episode.origin
+        ? episode.origin.catalogId === byId[1] && String(episode.origin.number) === number
+        : String(episode.number) === number);
     return ei === -1 ? {ai, missingEpisode:true} : {ai, ei};
   }
   const match = hash.match(/^#anime\/(\d+)(?:\/episode\/(\d+))?$/);

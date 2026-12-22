@@ -2,7 +2,7 @@ import { decodeProgressRecords } from '../utils/playbackRecords.ts';
 import type { Anime, Episode, PlaybackRecord } from '../types/library.ts';
 import { rpcStatus } from '../utils/catalogCache.ts';
 type KeyShow = Pick<Anime, 'catalogId' | 'title'>;
-type KeyEpisode = Pick<Episode, 'number'>;
+type KeyEpisode = Pick<Episode, 'number' | 'origin'>;
 interface ProgressState { key: string; record: PlaybackRecord | null; saved: PlaybackRecord | null; saving?: boolean }
 import { callRpc } from '../../../supabase-client.js';
 import {
@@ -12,6 +12,7 @@ import {
   mergeProgress,
 } from './progressOutbox.ts';
 export function progressKey(show: KeyShow, episode: KeyEpisode, fallback: (show: KeyShow, episode: KeyEpisode) => string): string {
+  if (episode.origin) return JSON.stringify([episode.origin.catalogId, String(episode.origin.number)]);
   return show.catalogId
     ? JSON.stringify([String(show.catalogId), String(episode.number)])
     : fallback(show, episode);

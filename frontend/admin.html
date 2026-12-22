@@ -99,6 +99,9 @@
     <h2 id="heading"></h2>
     <div class="tabs"><button type="button" data-tab="info">المعلومات</button><button type="button" data-tab="sources">المصادر</button><button type="button" data-tab="schedule">المزامنة</button></div>
     <div id="info" data-panel><label>اسم الأنمي<input id="name" dir="auto" required maxlength="250"></label>
+    <label>ربط الموسم بالأنمي<select id="seasonParent"></select></label>
+    <label id="seasonField" hidden>رقم الموسم<input id="seasonNumber" type="number" min="2" max="999" inputmode="numeric" required></label>
+    <p id="seasonHint" aria-live="polite"></p>
     <label>اسم السلسلة<input id="series" maxlength="150" dir="auto" placeholder="اختياري"></label>
     <label>غلاف مخصص<input type="url" id="cover" dir="ltr" maxlength="2048" pattern="https://.+" placeholder="https://…"></label>
     <p>اتركه فارغًا لاستخدام غلاف المصدر.</p>

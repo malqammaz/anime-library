@@ -1,3 +1,4 @@
+import { combineSeasons } from '../utils/seasons.ts';
 import { ref, shallowRef } from 'vue';
 import { createCatalogDatabase } from '../../../catalog-database.js';
 import { catalogRefreshInterval, decodeCatalog, readCatalogCache, writeCatalogCache, validRevision, rpcStatus } from '../utils/catalogCache.ts';
@@ -6,7 +7,7 @@ import type { Library } from '../types/library.ts';
 export function useCatalog() {
   let cached: ReturnType<typeof readCatalogCache> = null;
   try { cached = readCatalogCache(localStorage); } catch { /* Storage may be disabled. */ }
-  const library = shallowRef<Library>(cached?.document ?? { anime: [] });
+  const library = shallowRef<Library>(cached ? combineSeasons(cached.document, cached.seasons) : { anime: [] });
   const loading = ref(!cached);
   const catalogError = ref('');
   const database = createCatalogDatabase();
@@ -36,7 +37,7 @@ export function useCatalog() {
         if (force || !cached || !response || typeof response !== 'object' || !('revision' in response) || response.revision !== cached.revision) {
           const next = decodeCatalog(response);
           cached = next;
-          library.value = next.document;
+          library.value = combineSeasons(next.document, next.seasons);
           try { writeCatalogCache(localStorage, next); } catch { /* Storage is optional. */ }
         }
         lastRefresh = Date.now();

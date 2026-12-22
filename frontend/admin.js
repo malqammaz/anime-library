@@ -265,6 +265,16 @@ function render() {
       icon.append(path);
       control.prepend(icon);
     }
+    const children = seasonsOf(row.id);
+    if (children.length) {
+      card.querySelector('.danger').disabled = true;
+      line(card, 'افصل المواسم المرتبطة قبل حذف الأنمي الأساسي.');
+    }
+    if (!row.seasonParent) {
+      const add = button('＋ إضافة موسم', () => edit(null, row));
+      add.className = 'add-season';
+      card.append(add);
+    }
     const removal = document.createElement('details');
     removal.className = 'removal';
     removal.innerHTML = '<summary>خيارات الحذف</summary><div class="delete-actions"></div>';
@@ -288,6 +298,13 @@ function render() {
     badge.className='badge '+(row.status||'ongoing');
     badge.textContent=states[row.status]||states.ongoing;
     info.prepend(poster);info.append(badge);
+    if (row.seasonParent) {
+      const root = data.anime.find(item => item.id === row.seasonParent);
+      line(info, (root?.title || '') + ' · الموسم ' + row.seasonNumber);
+    } else if (children.length) {
+      const count = children.reduce((sum, item) => sum + item.numbers.length, row.numbers.length);
+      line(info, (children.length + 1) + ' مواسم · ' + count + ' حلقة عند المشاهدة');
+    }
     line(info, [row.series, row.total && 'الإجمالي ' + row.total,
       row.next && 'القادمة ' + date(row.next)].filter(Boolean).join(' · '));
     if (row.synced) line(info, 'آخر نجاح · ' + date(row.synced));
@@ -360,9 +377,58 @@ $('#sync').onclick = () => queue();
 $('#backup').onclick = () => operate('backup', {}, 'تم حفظ نسخة من بيانات المكتبة.');
 $('#create').onclick = () => edit();
 $('#dismiss').onclick = () => $('#editor').close();
-function edit(row) {
+function seasonsOf(id) {
+  return data.anime.filter(item => item.seasonParent === id);
+}
+
+function prepareSeasons(row, root) {
+  const parent = $('#seasonParent');
+  const number = $('#seasonNumber');
+  const hint = $('#seasonHint');
+  const hasChildren = row && seasonsOf(row.id).length > 0;
+  parent.replaceChildren(new Option(hasChildren ? 'الموسم الأول' : 'مستقل أو موسم أول', ''));
+  parent.disabled = Boolean(hasChildren);
+  for (const item of data.anime) {
+    if (item.id !== row?.id && !item.seasonParent)
+      parent.add(new Option(item.title + ' · #' + item.id, item.id));
+  }
+  parent.value = String(root?.id ?? row?.seasonParent ?? '');
+  let suggestedTitle = '';
+  function preview(suggest) {
+    const id = Number(parent.value);
+    number.disabled = $('#seasonField').hidden = !id;
+    number.setCustomValidity('');
+    if (!id) {
+      hint.textContent = hasChildren ? 'افصل المواسم التابعة أولًا لتغيير الربط.'
+        : 'اختر الأنمي الأساسي لعرض حلقات الموسم بعد حلقاته في بطاقة واحدة.';
+      return;
+    }
+    const siblings = seasonsOf(id).filter(item => item.id !== row?.id);
+    if (suggest) number.value = row?.seasonParent === id ? row.seasonNumber
+      : Math.max(1, ...siblings.map(item => item.seasonNumber)) + 1;
+    const n = Number(number.value);
+    if (siblings.some(item => item.seasonNumber === n)) {
+      hint.textContent = 'رقم الموسم مستخدم لهذا الأنمي. اختر رقمًا آخر.';
+      number.setCustomValidity(hint.textContent);
+      return;
+    }
+    const first = data.anime.find(item => item.id === id);
+    const before = siblings.filter(item => item.seasonNumber < n)
+      .reduce((sum, item) => sum + item.numbers.length, first.numbers.length);
+    hint.textContent = 'يبدأ حاليًا بالحلقة ' + (before + 1) + ' في المكتبة. تبقى أرقام المصدر كما هي.';
+    if (root && id === root.id && Number.isInteger(n) && n >= 2 && $('#name').value === suggestedTitle) {
+      suggestedTitle = root.title + ' Season ' + n;
+      $('#name').value = suggestedTitle;
+    }
+  }
+  parent.onchange = () => preview(true);
+  number.oninput = () => preview(false);
+  preview(true);
+}
+
+function edit(row, root) {
   showPanel('info');
-  $('#heading').textContent = row ? 'تعديل الأنمي' : 'إضافة أنمي';
+  $('#heading').textContent = row ? 'تعديل الأنمي' : root ? 'إضافة موسم' : 'إضافة أنمي';
   $('#editError').textContent = '';
   $('#series').value = row?.series ?? '';
   $('#cover').value = row?.cover ?? '';
@@ -373,6 +439,7 @@ function edit(row) {
   $('#nextDate').value = next && Number.isFinite(+next)
     ? new Date(+next - next.getTimezoneOffset()*60000).toISOString().slice(0,16) : '';
   $('#name').value = row?.title ?? '';
+  prepareSeasons(row, root);
   for (const key of ['yalanime','anime_slayer','anime4up']) $('#'+key).value = row?.sources?.[key] ?? '';
   $('#edit').onsubmit = event => {
     event.preventDefault();
@@ -386,7 +453,9 @@ function edit(row) {
       $('#editError').textContent = 'أضف رابط المصدر الأول أو اختر الوضع التلقائي.';
       return;
     }
+    const seasonParent = Number($('#seasonParent').value) || null;
     payload.settings = {
+      seasonParent, seasonNumber: seasonParent ? Number($('#seasonNumber').value) : null,
       series: $('#series').value.trim(), cover: $('#cover').value.trim(),
       status: $('#state').value, total: $('#total').value || null, preferred,
       next: $('#nextDate').value ? new Date($('#nextDate').value).toISOString() : null,

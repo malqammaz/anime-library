@@ -7,6 +7,7 @@ export interface VideoLink {
   type: string;
 }
 export interface Episode {
+  origin?: { catalogId: string; title: string; number: EpisodeNumber };
   number: EpisodeNumber;
   title: string;
   links: VideoLink[];
@@ -16,6 +17,7 @@ export interface Episode {
   timelineThumbnails?: { start: number; end: number; url: string }[];
 }
 export interface Anime {
+  seasonIds?: string[];
   catalogId?: string;
   title: string;
   image: string | null;

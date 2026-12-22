@@ -15,6 +15,8 @@ import { assetPattern, episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { episodeAssetKey, uploadedVideos } from './assets.mjs';
 export { releaseStorage } from './release-storage.mjs';
 const linkType = 'github-video';
+const blockCooldown = 24 * 60 * 60 * 1000;
+
 // Release filenames remain stable. Queue entries must also distinguish catalog records.
 const jobKey = (show, releaseKey) => JSON.stringify([show.catalogId, releaseKey]);
 function latestEpisodes(library, limit, only, requests = []) {
@@ -80,7 +82,10 @@ export async function prepareVideos(
     const alternate = fallback?.index.get(show.catalogId)?.get(numberOf(episode.number));
     const fourth = anime4up?.index.get(show.catalogId)?.get(numberOf(episode.number));
     const fingerprint = url && createHash('sha256').update(url).digest('hex');
-    const skip = url && !replacements.has(key) && !settings.retryBlocked && episode.blockedMirrorSource === fingerprint;
+    // A block applies only to the failed URL. Untimed legacy markers get a fresh attempt.
+    const age = Date.now() - Date.parse(episode.blockedMirrorAt);
+    const skip = url && !replacements.has(key) && !settings.retryBlocked &&
+      episode.blockedMirrorSource === fingerprint && age >= 0 && age < blockCooldown;
     let directory;
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
@@ -92,7 +97,7 @@ export async function prepareVideos(
       const rank = name => manual ? (options?.[name]?.priority ?? providers.indexOf(name)+1)
         : name === last ? 0 : providers.indexOf(name)+1;
       const order = [...providers].sort((a,b) => rank(a)-rank(b));
-      const attempted = new Set();
+      const attempted = new Set(skip ? [url] : []);
       const fromMega = async (raw, end, previous) => {
         const link = megaLink(raw);
         if (!link || attempted.has(link)) throw previous || Error('No distinct MEGA link');
@@ -117,12 +122,14 @@ export async function prepareVideos(
           used = name;
           break;
         } catch (error) {
-          if (name === 'yalanime' && /\bEBLOCKED\b/.test(error.message)) blocked.set(key, fingerprint);
+          if (name === 'yalanime' && /\bEBLOCKED\b/.test(error.message)) blocked.set(key, {
+            fingerprint, at: new Date().toISOString(),
+          });
           failure = Error(name + ': ' + error.message.split('\n')[0].replace(/https?:\/\/\S+/g,'[URL]'));
           progress(name + ' unavailable');
         }
       }
-      if (!used) throw failure || Error(skip ? 'Previously blocked source; skipped' : 'No supported video source');
+      if (!used) throw failure || Error(skip ? 'MEGA blocked this source. Retry after ' + new Date(Date.parse(episode.blockedMirrorAt) + blockCooldown).toISOString() : 'No supported video source');
       const { path, extension } = file;
       const { size, digest } = checked;
       preferred.set(show.catalogId, used);
@@ -139,6 +146,7 @@ export async function prepareVideos(
       const name = (available.has(key) || assets.some(a => a.name === releaseKey + extension && a.state === 'uploaded') ? episodeAssetKey(releaseKey + ':' + digest, episode.number) : releaseKey) + extension;
       for (const asset of assets.filter((asset) => asset.name === name && asset.state === 'starter')) {
         await storage.remove(asset.id);
+        assets.splice(assets.indexOf(asset), 1);
       }
       progress('Uploading to GitHub Releases');
       const asset = await storage.upload(name, path, deadline);
@@ -236,12 +244,15 @@ export async function prepareVideos(
           for (const link of episode.links) {
             if (link.type === linkType) link.releaseMissing = true;
           }
-          const fourth = anime4up?.index.get(show.catalogId)?.get(numberOf(episode.number));
-    const fingerprint = blocked.get(key);
-          if (fingerprint) episode.blockedMirrorSource = fingerprint;
+          const block = blocked.get(key);
+          if (block) {
+            episode.blockedMirrorSource = block.fingerprint;
+            episode.blockedMirrorAt = block.at;
+          }
           continue;
         }
         delete episode.blockedMirrorSource;
+        delete episode.blockedMirrorAt;
         linkedAssets.add(asset.id);
         // A retained old file is not evidence that a requested replacement succeeded.
         if (refreshed.has(key)) {

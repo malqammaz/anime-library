@@ -133,6 +133,9 @@ export async function main() {
     }
   }
   const inventory = assets ? inspectInventory(assets, (await checkpoints.load()).document).report : null;
+  if (inventory?.invalid.length)
+    console.warn('::warning::Invalid release files excluded: ' + inventory.invalid.length +
+      '. See sync-report.json for names. Missing episodes are reported separately.');
   mirrorIssues.push(...inventoryIssues(inventory, mirrorIssues, {target, only, limitedIds:limitArg ? ids : null}));
   for (const item of [...failures, ...mirrorIssues])
     item.error = String(item.error).replace(/https?:\/\/\S+/g, '[URL]').slice(0, 240);

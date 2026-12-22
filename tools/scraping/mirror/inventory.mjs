@@ -32,7 +32,8 @@ export function requested(requests, show, episode) {
 export function inventoryIssues(report, issues, {target, only, limitedIds} = {}) {
   if (!report) return [];
   const result = [];
-  if (report.invalid.length) result.push({error:'Invalid release files: ' + report.invalid.length});
+  // Invalid uploads are excluded from valid. Affected episodes are reported below.
+  // Unreferenced files remain in diagnostics without failing unrelated requests.
   for (const {catalogId, episode} of report.missing) {
     if (target && String(catalogId) !== String(target)) continue;
     if (limitedIds && !limitedIds.has(catalogId)) continue;

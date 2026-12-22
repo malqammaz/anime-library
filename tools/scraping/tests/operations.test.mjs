@@ -141,3 +141,54 @@ test('equivalent source paths do not overwrite another catalog entry in the queu
   assert.deepEqual([...mirror.completedRequests],[5]);
   assert.equal(second.episodes[0].links[0].url,file.browser_download_url);
 });
+
+test('orphan uploads are diagnostic, but invalid linked videos still fail their episodes', () => {
+  const invalid = {...file, state:'starter', size:0};
+  const orphan = inspectInventory([invalid], {anime:[]}).report;
+  assert.deepEqual(orphan.invalid, [file.name]);
+  assert.deepEqual(inventoryIssues(orphan, []), []);
+  const broken = inspectInventory([invalid], library).report;
+  assert.deepEqual(inventoryIssues(broken, []), [
+    {catalogId:1, episode:1, error:'Missing GitHub Release video'},
+  ]);
+});
+
+test('MEGA blocks expire and a working alternate clears a recent block', async () => {
+  const doc = structuredClone(library);
+  const show = doc.anime[0];
+  show.source_urls.anime_slayer = 'https://animeslayer.to/e/example';
+  const episode = show.episodes[0];
+  episode.links = [{url:'https://mega.nz/file/abcdefgh#' + 'a'.repeat(43)}];
+  let calls = 0;
+  async function run(fallback) {
+    const failures = [];
+    const video = await prepareVideos(doc, {
+      deadline:Date.now()+30000, assets:[], log:()=>{}, failures, fallback,
+      download:async () => { calls++; throw Error('EBLOCKED'); },
+      inspect:async () => ({size:file.size, digest:'sha256:'+'d'.repeat(64)}),
+      storage:{upload:async name => ({...file,name})},
+    });
+    video.apply(doc);
+    return failures;
+  }
+  await run();
+  assert.equal(calls,1);
+  assert.ok(episode.blockedMirrorAt);
+  assert.match((await run())[0].error,/Retry after/);
+  assert.equal(calls,1);
+  delete episode.blockedMirrorAt;
+  await run();
+  assert.equal(calls,2);
+  episode.blockedMirrorAt = new Date(Date.now()-25*3600000).toISOString();
+  await run();
+  assert.equal(calls,3);
+  const issues = await run({
+    index:new Map([[1,new Map([[1,'alternate']])]]),
+    download:async () => ({path:'fixture', extension:'.mp4'}),
+  });
+  assert.equal(calls,3);
+  assert.deepEqual(issues,[]);
+  assert.equal(episode.links[0].type,'github-video');
+  assert.equal(episode.blockedMirrorSource,undefined);
+  assert.equal(episode.blockedMirrorAt,undefined);
+});

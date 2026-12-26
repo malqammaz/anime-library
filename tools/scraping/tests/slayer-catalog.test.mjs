@@ -50,3 +50,36 @@ test('no retries for access challenges, throttling, redirects or ambiguous episo
     assert.equal(count, 1);
   }
 });
+
+test('title URLs, semicolons and finale labels resolve without a title search', async () => {
+  for (const slug of ['Steins;Gate', 'Steins%3BGate']) {
+    const show = {source_urls:{anime_slayer:'https://animeslayer.to/title/'+slug+'/'}};
+    const address='https://animeslayer.to/e/Steins;Gate';
+    const result=await listEpisodes(show,deadline(),async actual=>{
+      assert.equal(actual,address);
+      return new Response(valid.replace('الحلقة 12','الحلقة ١٢ والأخيرة'));
+    });
+    assert.equal(result.get(12),address+'#part-12');
+  }
+});
+
+test('untrusted origins and path separators are never normalized to series URLs', async () => {
+  for (const anime_slayer of ['https://animeslayer.to/title/A%2FB','https://evil.example/title/A',
+    'https://animeslayer.to/title/A/other','https://animeslayer.to/title/A#part']) {
+    const result=await listEpisodes({source_urls:{anime_slayer}},deadline(),()=>assert.fail('unexpected request'));
+    assert.equal(result.size,0);
+  }
+});
+
+test('resolve a different player slug only through one trusted watch link',async()=>{
+  const show={source_urls:{anime_slayer:'https://animeslayer.to/title/Series'}};
+  const html='<a href="/e/other">Recommended</a><a href="https://example.org/e/Bad">Watch now</a><a href="/e/Real#one">شاهد الآن</a>';
+  const read=extra=>listEpisodes(show,deadline(),async address=>{
+    if(address===url)return new Response('',{status:404});
+    if(address===show.source_urls.anime_slayer)return new Response(html+extra);
+    assert.equal(address,'https://animeslayer.to/e/Real');
+    return new Response(valid);
+  });
+  assert.equal((await read('')).get(12),'https://animeslayer.to/e/Real#part-12');
+  await assert.rejects(read('<a href="/e/Different">Watch now</a>'),/unique watch link/);
+});

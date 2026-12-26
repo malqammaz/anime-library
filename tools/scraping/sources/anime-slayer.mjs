@@ -4,6 +4,7 @@ import {get as httpsGet} from 'node:https';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
+import {DOMParser} from 'linkedom';
 import {source} from './providers.mjs';
 import {numberOf} from '../catalog/library-merge.mjs';
 
@@ -22,8 +23,8 @@ class CatalogError extends Error {
 }
 
 function episodeNumber(title) {
-  const match = title.trim().match(/^الحلقة\s+(\d+)(?:\s+وال[أا]خيرة)?$/);
-  return match ? Number(match[1]) : NaN;
+  const match = title.trim().match(/^الحلقة\s+([0-9٠-٩]+)(?:\s+و?ال[أا]خيرة)?$/);
+  return match ? numberOf(match[1]) : NaN;
 }
 
 function parseEpisodes(html, configured) {
@@ -49,20 +50,50 @@ function parseEpisodes(html, configured) {
   return episodes;
 }
 
+async function episodePage(show, configured, deadline, request) {
+  const get = address => request(address, {
+    signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual',
+  });
+  const check = async response => {
+    if (response.ok) return response;
+    await response.body?.cancel();
+    throw new CatalogError('HTTP ' + response.status,
+      [502, 503, 504].includes(response.status) && !response.headers?.has('retry-after'));
+  };
+  const res = await get(configured);
+  const original = new URL(show.source_urls.anime_slayer);
+  const missing = res.status === 404 || (res.status === 302 && res.headers.get('location') === '/404');
+  if (!missing || !original.pathname.startsWith('/title/')) {
+    return {res: await check(res), address: configured};
+  }
+
+  // Only use an explicit watch action on the configured title page. Never
+  // search by name, follow an arbitrary redirect or select a recommendation.
+  await res.body?.cancel();
+  const title = await check(await get(original.href));
+  const doc = new DOMParser().parseFromString(await title.text(), 'text/html');
+  const targets = new Set();
+  for (const link of doc.querySelectorAll('a[href]')) {
+    if (!/^(?:شاهد الآن|شاهد الأن|مشاهدة الحلقات|ابدأ المشاهدة|watch now)$/i.test(link.textContent.trim())) continue;
+    const target = URL.parse(link.getAttribute('href'), original);
+    if (!target?.pathname.startsWith('/e/')) continue;
+    target.hash = '';
+    const address = source({source_urls:{anime_slayer:target.href}}, 'anime_slayer');
+    if (address) targets.add(address);
+  }
+  if (targets.size !== 1 || targets.has(configured)) throw new CatalogError('No unique watch link on configured title page');
+  const [address] = targets;
+  return {res: await check(await get(address)), address};
+}
+
 export async function listEpisodes(show, deadline, request = fetch, sleep = wait) {
   const configured = source(show, 'anime_slayer');
   if (!configured) return new Map();
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await request(configured, {
-        signal: AbortSignal.timeout(timeout(deadline, 15000)), redirect: 'manual',
-      });
-      if (!res.ok) {
-        await res.body?.cancel();
-        throw new CatalogError('HTTP ' + res.status, [502, 503, 504].includes(res.status) && !res.headers?.has('retry-after'));
-      }
+      const {res, address} = await episodePage(show, configured, deadline, request);
       const html = await res.text();
-      const episodes = parseEpisodes(html, configured);
+      const episodes = parseEpisodes(html, address);
       if (episodes.size && !show.title) {
         const heading = html.match(/<title\b[^>]*>([^<]+?)\s+[-–—|]\s+Anime Slayer/i)?.[1]?.trim();
         if (heading) show.title = heading;
@@ -88,35 +119,81 @@ function allowedVideo(raw) {
         /\.mp4$/i.test(url.pathname)));
 }
 
+// Prefer known direct servers but use the rendered player, not the button
+// label, to identify the transport. Never navigate to arbitrary embed hosts.
 export async function selectVideoServer(page, deadline, consume) {
-  const server = name => page.locator('button[data-server]:visible').filter({hasText: name});
-  const choices = [];
-  for (const [label, pattern] of [['M-FHD', /^\s*M-FHD\s*$/], ['BLK', /^\s*BLK\s*$/]]) {
-    const button = server(pattern);
-    if (await button.count() === 1) choices.push({label, button});
-  }
-  const mega = server(/^\s*Y-FHD\s*$/);
-  const hasMega = await mega.count() === 1;
-  if (!choices.length && !hasMega) choices.push({label: 'default'});
-  let failure = new Error('No direct MP4 server');
-  for (const {label, button} of choices) {
+  const buttons = page.locator('button[data-server]:visible');
+  const labels = (await buttons.allTextContents()).map(text => text.trim());
+  const priority = label => ({'M-FHD': 0, BLK: 1, 'Y-FHD': 2})[label] ?? 3;
+  const choices = labels.map((label, index) => ({label, index}))
+    .sort((a, b) => priority(a.label) - priority(b.label));
+  if (!choices.length) choices.push({label: 'default', index: -1});
+  const failures = [];
+  const attempted = new Set();
+  for (const {label, index} of choices) {
+    if (Date.now() >= deadline) break;
     try {
-      if (button) await button.evaluate(el => el.click());
-      const prefix = label === 'BLK' ? 'https://bkvideo.site/' : 'https://';
-      const selector = `video[src^="${prefix}"], video source[src^="${prefix}"]`;
-      const video = page.frameLocator('#video-player').locator(selector).first();
-      const src = await video.getAttribute('src', {timeout: timeout(deadline, 25000)});
-      if (!src || !allowedVideo(src)) throw new Error('Unsupported Anime Slayer video source');
+      const player = page.locator('#video-player');
+      const previous = failures.length ? await player.getAttribute('src', {timeout:timeout(deadline, 2000)}) : null;
+      if (index >= 0) {
+        const button = buttons.nth(index);
+        await button.evaluate(el => el.click(), undefined, {timeout: timeout(deadline, 3000)});
+      }
+      const handle = await page.waitForFunction(previous => {
+        const frame = document.querySelector('#video-player');
+        if (!frame?.getAttribute('src') || frame.getAttribute('src') === previous) return false;
+        const u = new URL(frame.src, location.href);
+        if (u.origin === location.origin && u.pathname.startsWith('/assets/player/')) return 'direct';
+        if (u.origin === 'https://mega.nz' && u.pathname.startsWith('/embed/')) return 'mega';
+        return false;
+      }, previous, {timeout: timeout(deadline, priority(label) < 3 || index < 0 ? 10000 : 2500)});
+      const kind = await handle.jsonValue();
+      await handle.dispose();
+      if (kind === 'mega') {
+        const src = await player.getAttribute('src', {timeout: timeout(deadline, 3000)});
+        if (!/^https:\/\/mega\.nz\/embed\/[\w-]+/.test(src)) throw Error('Invalid MEGA embed');
+        if (attempted.has(src)) throw Error('Duplicate server');
+        attempted.add(src);
+        return await consume(src, Error(failures.join('; ') || 'MEGA server'));
+      }
+      const video = page.frameLocator('#video-player')
+        .locator('video[src^="https://"], video source[src^="https://"]').first();
+      const src = await video.getAttribute('src', {timeout: timeout(deadline, 18000)});
+      if (!src || !allowedVideo(src)) throw Error('Unsupported Anime Slayer video source');
+      if (attempted.has(src)) throw Error('Duplicate server');
+      attempted.add(src);
       return await consume(src);
     } catch (error) {
-      failure = new Error(label + ': ' + (error.name === 'TimeoutError'
-        ? 'No direct video URL before timeout' : error.message.split('\n')[0]), {cause: error});
+      if (error.code === 'WRONG_EPISODE') throw error;
+      const reason = error.name === 'TimeoutError' ? 'player not ready' : error.message.split('\n')[0];
+      failures.push(label.slice(0, 24) + ': ' + reason);
     }
   }
-  if (!hasMega) throw failure;
-  await mega.evaluate(el => el.click());
-  const embed = await page.locator('#video-player[src^="https://mega.nz/embed/"]').getAttribute('src', {timeout: timeout(deadline, 10000)});
-  return consume(embed, failure);
+  throw Error(failures.join('; ') || 'No supported server before deadline');
+}
+
+export async function readActiveEpisode(page, url, number, deadline, consume) {
+  const end = Math.min(deadline, Date.now() + 20000);
+  const heading = page.getByText('أنت تشاهد', {exact: true});
+  const matches = async () => {
+    const text = await heading.evaluate(el => el.nextElementSibling?.textContent || '',
+      undefined, {timeout: timeout(deadline, 3000)});
+    return page.url() === url && episodeNumber(text) === Number(number);
+  };
+  // The initial server can be external. Do not wait for its iframe to load
+  // before trying the available controls on the first-party page.
+  await page.locator('#video-player').waitFor({state:'attached', timeout:timeout(end, 15000)});
+  await heading.waitFor({state:'attached', timeout:timeout(end, 15000)});
+  while (!await matches()) {
+    if (Date.now() >= end) throw Error('Requested episode did not become active');
+    await wait(200);
+  }
+  await page.locator('button[data-server]:visible, #video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]')
+    .first().waitFor({state:'attached', timeout:timeout(end, 10000)});
+  return selectVideoServer(page, deadline, async (...args) => {
+    if (!await matches()) throw Object.assign(Error('Unexpected active episode'), {code:'WRONG_EPISODE'});
+    return consume(...args);
+  });
 }
 
 // Run the site's ordinary player in a fresh browser without workflow credentials.
@@ -138,13 +215,7 @@ async function usePlayer(url, number, deadline, consume) {
     });
     const pageResponse = await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
     if (!pageResponse?.ok()) throw new Error('Player page HTTP ' + pageResponse?.status());
-    if (!await page.locator('#video-player').count()) throw new Error('Player missing from episode page');
-    await page.locator('#video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]').waitFor({
-      state: 'attached', timeout: timeout(deadline, 40000),
-    });
-    const current = await page.getByText('أنت تشاهد', {exact: true}).evaluate(el => el.nextElementSibling.textContent.trim());
-    if (page.url() !== url || episodeNumber(current) !== Number(number)) throw new Error('Unexpected active episode');
-    return await selectVideoServer(page, deadline, consume);
+    return await readActiveEpisode(page, url, number, deadline, consume);
   } finally {
     await browser.close();
   }

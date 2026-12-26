@@ -2,7 +2,7 @@ import {pageKey} from '../catalog/library-merge.mjs';
 
 export const providers = {
   yalanime: {hosts: ['yalanime.com', 'www.yalanime.com'], path: /^\/anime\/[^/]+\/?$/},
-  anime_slayer: {hosts: ['animeslayer.to'], path: /^\/e\/[\w-]+\/?$/},
+  anime_slayer: {hosts: ['animeslayer.to'], path: /^\/(?:title|e)\/(?:[\w;-]|%3[Bb])+\/?$/},
   anime4up: {hosts: ['anime4up.boats'], path: /^\/$/},
 };
 
@@ -27,6 +27,10 @@ export function source(show, name, log) {
   if (name === 'anime4up' && !/^\?anime=[a-f0-9]{12}(?:&ep=\d+(?:\.\d+)?)?$/.test(url.search)) {
     report('skipped: expected ?anime=<id> with optional episode');
     return null;
+  }
+  if (name === 'anime_slayer') {
+    // Both routes use the same series slug. Only /e/ contains episodesData.
+    url.pathname = url.pathname.replace(/^\/title\//, '/e/').replace(/%3b/ig, ';').replace(/\/$/, '');
   }
   report('processing ' + url.hostname + url.pathname);
   return url.href;

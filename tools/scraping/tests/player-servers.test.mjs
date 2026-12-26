@@ -8,13 +8,18 @@ function player(servers) {
   const page = {
     locator(selector) {
       if (selector.startsWith('#video-player')) return {getAttribute: async () => servers[current]};
-      return {filter({hasText}) {
-        const name = Object.keys(servers).find(s => hasText.test(s));
-        return {
-          count: async () => Number(Boolean(name)),
-          evaluate: async fn => fn({click() { current = name; clicks.push(name); }}),
-        };
-      }};
+      return {
+        allTextContents: async () => Object.keys(servers),
+        nth(index) {
+          const name = Object.keys(servers)[index];
+          return {evaluate: async fn => fn({click() { current = name; clicks.push(name); }})};
+        },
+      };
+    },
+    async waitForFunction() {
+      const src = servers[current];
+      if (!src || src.startsWith('blob:')) throw Object.assign(Error('No frame'), {name:'TimeoutError'});
+      return {jsonValue: () => src.startsWith('https://mega.nz/') ? 'mega' : 'direct', dispose() {}};
     },
     frameLocator() {
       return {locator: selector => ({first: () => ({getAttribute: async () => {
@@ -58,4 +63,15 @@ test('BLK blocks redirects away from the approved host and limits loops', async 
     await assert.rejects(saveMp4(direct, '', Date.now()+5000, request), /redirect/i);
     assert.equal(count, limit);
   }
+});
+
+test('new labels work by transport, even if the first server is unavailable', async () => {
+  const p = player({R:null, Other:direct});
+  assert.equal(await p.run(), direct);
+  assert.deepEqual(p.clicks,['R','Other']);
+});
+
+test('new label can expose a MEGA embed', async () => {
+  const p = player({Mirror:'https://mega.nz/embed/example'});
+  assert.equal(await p.run(),'https://mega.nz/embed/example');
 });

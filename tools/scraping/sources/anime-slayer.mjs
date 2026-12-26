@@ -21,6 +21,11 @@ class CatalogError extends Error {
   }
 }
 
+function episodeNumber(title) {
+  const match = title.trim().match(/^الحلقة\s+(\d+)(?:\s+وال[أا]خيرة)?$/);
+  return match ? Number(match[1]) : NaN;
+}
+
 function parseEpisodes(html, configured) {
   // The page title is display metadata. Only use the configured page's episode array.
   const list = html.match(/\b(?:const|let|var)\s+episodesData\s*=\s*\[([\s\S]*?)\]\s*(?:;|<\/script>|$)/i)?.[1];
@@ -32,7 +37,8 @@ function parseEpisodes(html, configured) {
   const episodes = new Map();
   const fragments = new Set();
   for (const [entry] of list.matchAll(/\{[^{}]*\}/g)) {
-    const n = Number(entry.match(/(?:^|[,{])\s*["']?title["']?\s*:\s*["']\s*الحلقة\s+(\d+)\s*["']/)?.[1]);
+    const title = entry.match(/(?:^|[,{])\s*["']?title["']?\s*:\s*["']([^"']*)["']/)?.[1];
+    const n = episodeNumber(title ?? '');
     const fragment = entry.match(/(?:^|[,{])\s*["']?watchUrl["']?\s*:\s*["']([\w-]+)["']/)?.[1];
     if (!Number.isSafeInteger(n) || n <= 0 || !fragment) continue;
     if (episodes.has(n) || fragments.has(fragment)) throw new CatalogError('Ambiguous Anime Slayer episodes');
@@ -137,7 +143,7 @@ async function usePlayer(url, number, deadline, consume) {
       state: 'attached', timeout: timeout(deadline, 40000),
     });
     const current = await page.getByText('أنت تشاهد', {exact: true}).evaluate(el => el.nextElementSibling.textContent.trim());
-    if (page.url() !== url || current !== 'الحلقة ' + number) throw new Error('Unexpected active episode');
+    if (page.url() !== url || episodeNumber(current) !== Number(number)) throw new Error('Unexpected active episode');
     return await selectVideoServer(page, deadline, consume);
   } finally {
     await browser.close();

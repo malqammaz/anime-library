@@ -12,7 +12,7 @@ import { usePreferences } from './composables/usePreferences.js';
 import { useProgressSummary } from './composables/useProgressSummary.js';
 import { animeHref, episodeHref, parseLibraryRoute } from './routing.js';
 
-const { library, loading, catalogError, load: loadCatalog } = useCatalog();
+const { seasons, library, loading, catalogError, load: loadCatalog } = useCatalog();
 const { watchError, watched, busy, watchReady, syncHistory } = useWatchHistory();
 const { records, refresh: refreshProgress, receive: receiveProgress } = useProgressSummary();
 const {
@@ -59,7 +59,7 @@ const anime = computed(() => library.value.anime[route.value.ai]);
 const episode = computed(() => anime.value?.episodes[route.value.ei]);
 const home = computed(() => currentRoute.name === 'home');
 const title = computed(() =>
-  currentRoute.name === 'settings'
+  currentRoute.name === 'schedule' ? 'مواعيد الحلقات' : currentRoute.name === 'settings'
     ? 'الإعدادات'
     : episode.value?.title ||
       (route.value.missingEpisode ? 'الحلقة' : anime.value?.title) ||
@@ -153,6 +153,8 @@ onUnmounted(() => {
       >
       <nav aria-label="التنقل الرئيسي">
         <RouterLink to="/" class="header-home" data-tv><UiIcon name="home" />المكتبة</RouterLink
+        ><RouterLink to="/schedule" class="header-home" data-tv
+          ><UiIcon name="calendar" />المواعيد</RouterLink
         ><RouterLink to="/settings" class="header-home" data-tv
           ><UiIcon name="settings" />الإعدادات</RouterLink
         >
@@ -175,7 +177,7 @@ onUnmounted(() => {
         </ol>
       </nav>
       <h1
-        v-if="currentRoute.name !== 'settings' && (!anime || episode || missingRoute)"
+        v-if="!['schedule', 'settings'].includes(currentRoute.name) && (!anime || episode || missingRoute)"
         ref="heading"
         tabindex="-1"
         dir="auto"
@@ -245,6 +247,12 @@ onUnmounted(() => {
             @dismiss="dismiss"
           />
           <component
+            v-else-if="currentRoute.name === 'schedule'"
+            :is="Component"
+            :seasons="seasons.anime"
+            @refresh="loadCatalog(true)"
+          />
+          <component
             v-else-if="currentRoute.name === 'settings'"
             :is="Component"
             :preferences="preferences"
@@ -283,7 +291,12 @@ onUnmounted(() => {
 </template>
 <style scoped>
 .install-app { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .8rem; padding-inline: .55rem; }
-@media (max-width: 420px) { .stream-header { flex-wrap: wrap; } .stream-header nav { flex-wrap: wrap; } }
+@media (max-width: 42rem) {
+  .stream-header { flex-wrap: wrap; gap: 0; }
+  .stream-header nav { flex-wrap: wrap; justify-content: space-between; flex: 1 1 auto; }
+  .stream-header .stream-brand { margin-inline-end: .5rem; }
+  .stream-header .header-home { gap: .25rem; }
+}
 
 .inline-player {
   display: block;

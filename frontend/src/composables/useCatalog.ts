@@ -7,6 +7,7 @@ import type { Library } from '../types/library.ts';
 export function useCatalog() {
   let cached: ReturnType<typeof readCatalogCache> = null;
   try { cached = readCatalogCache(localStorage); } catch { /* Storage may be disabled. */ }
+  const seasons = shallowRef<Library>(cached?.document ?? { anime: [] });
   const library = shallowRef<Library>(cached ? combineSeasons(cached.document, cached.seasons) : { anime: [] });
   const loading = ref(!cached);
   const catalogError = ref('');
@@ -37,6 +38,7 @@ export function useCatalog() {
         if (force || !cached || !response || typeof response !== 'object' || !('revision' in response) || response.revision !== cached.revision) {
           const next = decodeCatalog(response);
           cached = next;
+          seasons.value = next.document;
           library.value = combineSeasons(next.document, next.seasons);
           try { writeCatalogCache(localStorage, next); } catch { /* Storage is optional. */ }
         }
@@ -48,5 +50,5 @@ export function useCatalog() {
     })().finally(() => { active = undefined; });
     return active;
   }
-  return { library, loading, catalogError, load };
+  return { seasons, library, loading, catalogError, load };
 }

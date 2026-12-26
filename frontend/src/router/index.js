@@ -30,6 +30,7 @@ const router = createRouter({
   history: createWebHistory(base),
   routes: [
     { path: '/', name: 'home', component: CatalogView },
+    { path: '/schedule', name: 'schedule', component: () => import('../views/ScheduleView.vue') },
     { path: '/settings', name: 'settings', component: settings },
     { path: '/anime/:index', alias: '/anime-id/:index', name: 'series', component: series },
     {

@@ -121,7 +121,7 @@ function allowedVideo(raw) {
 
 // Prefer known direct servers but use the rendered player, not the button
 // label, to identify the transport. Never navigate to arbitrary embed hosts.
-export async function selectVideoServer(page, deadline, consume) {
+export async function selectVideoServer(page, deadline, consume, restore) {
   const buttons = page.locator('button[data-server]:visible');
   const labels = (await buttons.allTextContents()).map(text => text.trim());
   const priority = label => ({'M-FHD': 0, BLK: 1, 'Y-FHD': 2})[label] ?? 3;
@@ -135,9 +135,20 @@ export async function selectVideoServer(page, deadline, consume) {
     let stage = 'select server';
     try {
       const player = page.locator('#video-player');
-      const previous = failures.length ? await player.getAttribute('src', {timeout:timeout(deadline, 2000)}) : null;
+      let previous = null;
       if (index >= 0) {
-        const button = buttons.nth(index);
+        // The player can replace or collapse the server list after a click.
+        const exact = new RegExp('^\\s*' + label.replace(/[.*+?^$()|[\]\\]/g, '\\$&') + '\\s*');
+        const button = buttons.filter({hasText: exact}).first();
+        let reset = false;
+        if (restore && failures.length && (!await button.count() || !await player.count())) {
+          stage = 'restore controls';
+          await restore();
+          reset = true;
+          stage = 'select server';
+        }
+        if (!reset && failures.length && await player.count())
+          previous = await player.getAttribute('src', {timeout:timeout(deadline, 2000)});
         await button.evaluate(el => el.click(), undefined, {timeout: timeout(deadline, 3000)});
       }
       stage = 'player frame';
@@ -191,40 +202,48 @@ export async function selectVideoServer(page, deadline, consume) {
 }
 
 export async function readActiveEpisode(page, url, number, deadline, consume) {
-  const end = Math.min(deadline, Date.now() + 20000);
+
   const heading = page.getByText('أنت تشاهد', {exact: true});
   const matches = async () => {
     const text = await heading.evaluate(el => el.nextElementSibling?.textContent || '',
       undefined, {timeout: timeout(deadline, 3000)});
     return page.url() === url && episodeNumber(text) === Number(number);
   };
-  // The initial server can be external. Do not wait for its iframe to load
-  // before trying the available controls on the first-party page.
-  await page.locator('#video-player').waitFor({state:'attached', timeout:timeout(end, 15000)});
-  await heading.waitFor({state:'attached', timeout:timeout(end, 15000)});
-  while (!await matches()) {
-    if (Date.now() >= end) throw Error('Requested episode did not become active');
-    await wait(200);
+  async function waitForControls() {
+    const end = Math.min(deadline, Date.now() + 20000);
+    // The initial server can be external. Do not wait for its iframe to load
+    // before trying the available controls on the first-party page.
+    await page.locator('#video-player').waitFor({state:'attached', timeout:timeout(end, 15000)});
+    await heading.waitFor({state:'attached', timeout:timeout(end, 15000)});
+    while (!await matches()) {
+      if (Date.now() >= end) throw Error('Requested episode did not become active');
+      await wait(200);
+    }
+    await page.locator('button[data-server]:visible, #video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]')
+      .first().waitFor({state:'attached', timeout:timeout(end, 10000)});
+    // The initial markup contains buttons for every episode. Wait for the
+    // active episode's server list and frame to settle before taking a snapshot.
+    let previous, stable = 0;
+    while (stable < 2 && Date.now() < end) {
+      const state = await page.evaluate(() => JSON.stringify([
+        document.querySelector('#video-player')?.getAttribute('src'),
+        [...document.querySelectorAll('button[data-server]')].filter(b => b.getClientRects().length)
+          .map(b => b.textContent.trim()),
+      ]));
+      stable = state === previous ? stable + 1 : 0;
+      previous = state;
+      if (stable < 2) await wait(350);
+    }
+    if (!await matches()) throw Error('Unexpected active episode');
   }
-  await page.locator('button[data-server]:visible, #video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]')
-    .first().waitFor({state:'attached', timeout:timeout(end, 10000)});
-  // The initial markup contains buttons for every episode. Wait for the
-  // active episode's server list and frame to settle before taking a snapshot.
-  let previous, stable = 0;
-  while (stable < 2 && Date.now() < end) {
-    const state = await page.evaluate(() => JSON.stringify([
-      document.querySelector('#video-player')?.getAttribute('src'),
-      [...document.querySelectorAll('button[data-server]')].filter(b => b.getClientRects().length)
-        .map(b => b.textContent.trim()),
-    ]));
-    stable = state === previous ? stable + 1 : 0;
-    previous = state;
-    if (stable < 2) await wait(350);
-  }
-  if (!await matches()) throw Error('Unexpected active episode');
+  await waitForControls();
   return selectVideoServer(page, deadline, async (...args) => {
     if (!await matches()) throw Object.assign(Error('Unexpected active episode'), {code:'WRONG_EPISODE'});
     return consume(...args);
+  }, async () => {
+    const response = await page.goto(url, {waitUntil:'domcontentloaded', timeout:timeout(deadline, 15000)});
+    if (!response?.ok()) throw Error('Player page HTTP ' + response?.status());
+    await waitForControls();
   });
 }
 
@@ -320,6 +339,7 @@ export async function saveMp4(src, directory, end, request = openVideo) {
 export async function discoverFallback(library, deadline, list = listEpisodes, log = console.log, issues = [], retryBlocked = false) {
   const index = new Map();
   const queue = [...library.anime];
+  let lastLookup = 0;
   async function worker() {
     while (queue.length && Date.now() < deadline) {
       const show = queue.shift();
@@ -332,6 +352,9 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
         continue;
       }
       delete show.slayer_cooldown;
+      if (lastLookup) await wait(Math.min(Math.max(0, deadline - Date.now()), Math.max(0, 750 - (Date.now() - lastLookup))));
+      if (Date.now() >= deadline) { queue.unshift(show); break; }
+      lastLookup = Date.now();
       const key = show.catalogId;
       try {
         const episodes = await list(show, deadline);
@@ -350,7 +373,8 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
       }
     }
   }
-  await Promise.all([worker(), worker()]);
+  // Avoid concurrent catalog requests and bursts against the same host.
+  await worker();
   for (const show of queue) {
     if (source(show, 'anime_slayer'))
       issues.push({catalogId: show.catalogId, title: show.title, error: 'Anime Slayer indexing deadline reached'});

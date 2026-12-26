@@ -132,6 +132,7 @@ export async function selectVideoServer(page, deadline, consume) {
   const attempted = new Set();
   for (const {label, index} of choices) {
     if (Date.now() >= deadline) break;
+    let stage = 'select server';
     try {
       const player = page.locator('#video-player');
       const previous = failures.length ? await player.getAttribute('src', {timeout:timeout(deadline, 2000)}) : null;
@@ -139,6 +140,7 @@ export async function selectVideoServer(page, deadline, consume) {
         const button = buttons.nth(index);
         await button.evaluate(el => el.click(), undefined, {timeout: timeout(deadline, 3000)});
       }
+      stage = 'player frame';
       const handle = await page.waitForFunction(previous => {
         const frame = document.querySelector('#video-player');
         if (!frame?.getAttribute('src') || frame.getAttribute('src') === previous) return false;
@@ -154,19 +156,35 @@ export async function selectVideoServer(page, deadline, consume) {
         if (!/^https:\/\/mega\.nz\/embed\/[\w-]+/.test(src)) throw Error('Invalid MEGA embed');
         if (attempted.has(src)) throw Error('Duplicate server');
         attempted.add(src);
+        stage = 'MEGA transfer';
         return await consume(src, Error(failures.join('; ') || 'MEGA server'));
       }
+      stage = 'direct media';
       const video = page.frameLocator('#video-player')
         .locator('video[src^="https://"], video source[src^="https://"]').first();
       const src = await video.getAttribute('src', {timeout: timeout(deadline, 18000)});
       if (!src || !allowedVideo(src)) throw Error('Unsupported Anime Slayer video source');
       if (attempted.has(src)) throw Error('Duplicate server');
       attempted.add(src);
+      stage = 'MP4 transfer';
       return await consume(src);
     } catch (error) {
       if (error.code === 'WRONG_EPISODE') throw error;
-      const reason = error.name === 'TimeoutError' ? 'player not ready' : error.message.split('\n')[0];
-      failures.push(label.slice(0, 24) + ': ' + reason);
+      let reason = error.message.split('\n')[0].replace(/https?:\/\/\S+/g, '[URL]').slice(0,100);
+      if (error.name === 'TimeoutError') {
+        reason = 'timeout';
+        if (stage === 'player frame') {
+          const raw = await page.locator('#video-player').getAttribute('src', {timeout:500}).catch(() => null);
+          const frame = raw && URL.parse(raw, site);
+          if (!frame) reason = 'empty frame';
+          else if (frame.origin !== site && frame.origin !== 'https://mega.nz') reason = 'unsupported external frame';
+          else reason = 'frame unchanged or unsupported path';
+        }
+      }
+      const detail = label.replace(/[^\w-]/g,'').slice(0,24) + ': ' + stage + ' — ' + reason;
+      console.warn('[anime_slayer] ' + detail.replace(/[\r\n]/g, ' '));
+      failures.push(detail);
+      if (/\bHTTP 403\b/.test(reason)) break;
     }
   }
   throw Error(failures.join('; ') || 'No supported server before deadline');
@@ -190,6 +208,20 @@ export async function readActiveEpisode(page, url, number, deadline, consume) {
   }
   await page.locator('button[data-server]:visible, #video-player[src*="/assets/player/"], #video-player[src^="https://mega.nz/embed/"]')
     .first().waitFor({state:'attached', timeout:timeout(end, 10000)});
+  // The initial markup contains buttons for every episode. Wait for the
+  // active episode's server list and frame to settle before taking a snapshot.
+  let previous, stable = 0;
+  while (stable < 2 && Date.now() < end) {
+    const state = await page.evaluate(() => JSON.stringify([
+      document.querySelector('#video-player')?.getAttribute('src'),
+      [...document.querySelectorAll('button[data-server]')].filter(b => b.getClientRects().length)
+        .map(b => b.textContent.trim()),
+    ]));
+    stable = state === previous ? stable + 1 : 0;
+    previous = state;
+    if (stable < 2) await wait(350);
+  }
+  if (!await matches()) throw Error('Unexpected active episode');
   return selectVideoServer(page, deadline, async (...args) => {
     if (!await matches()) throw Object.assign(Error('Unexpected active episode'), {code:'WRONG_EPISODE'});
     return consume(...args);
@@ -210,7 +242,7 @@ async function usePlayer(url, number, deadline, consume) {
       const request = route.request();
       const target = new URL(request.url());
       if (target.origin !== site || request.method() !== 'GET' ||
-          !['document', 'script', 'xhr', 'fetch'].includes(request.resourceType())) return route.abort();
+          !['document', 'stylesheet', 'script', 'xhr', 'fetch'].includes(request.resourceType())) return route.abort();
       return route.continue();
     });
     const pageResponse = await page.goto(url, {waitUntil: 'domcontentloaded', timeout: timeout(deadline, 30000)});
@@ -285,13 +317,21 @@ export async function saveMp4(src, directory, end, request = openVideo) {
 }
 
 // Stage new numbers in memory. Never create catalog rows for unavailable files.
-export async function discoverFallback(library, deadline, list = listEpisodes, log = console.log, issues = []) {
+export async function discoverFallback(library, deadline, list = listEpisodes, log = console.log, issues = [], retryBlocked = false) {
   const index = new Map();
   const queue = [...library.anime];
   async function worker() {
     while (queue.length && Date.now() < deadline) {
       const show = queue.shift();
-      if (!source(show, 'anime_slayer', log)) continue;
+      const address = source(show, 'anime_slayer', log);
+      if (!address) continue;
+      const blocked = show.slayer_cooldown;
+      if (!retryBlocked && blocked?.address === address && blocked.until > Date.now()) {
+        log('[anime_slayer] #' + show.catalogId + ' skipping recent HTTP 403; checking other sources');
+        issues.push({catalogId:show.catalogId,title:show.title,error:'Anime Slayer: HTTP 403 cooldown'});
+        continue;
+      }
+      delete show.slayer_cooldown;
       const key = show.catalogId;
       try {
         const episodes = await list(show, deadline);
@@ -303,6 +343,8 @@ export async function discoverFallback(library, deadline, list = listEpisodes, l
         }
       } catch (error) {
         const reason = error instanceof CatalogError ? error.message : error.cause?.code || error.name;
+        if (reason === 'HTTP 403' || reason.startsWith('Access challenge'))
+          show.slayer_cooldown = {address, until:Date.now()+6*60*60*1000};
         issues.push({catalogId:key,title:show.title,error:'Anime Slayer: '+reason});
         log('Anime Slayer lookup failed for ' + String(show.title).replace(/[\r\n]/g, ' ') + ': ' + reason);
       }

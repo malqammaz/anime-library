@@ -92,7 +92,23 @@ export function seasonRow(show, media, now) {
   );
   const gaps = [];
   for (let n = 1; n <= Math.min(10000, end); n++) if (!nums.has(n)) gaps.push(n);
+  const messages = new Set();
+  const reasons = new Map([
+    ['denied','رفض أحد المصادر الوصول. ستُجرّب المزامنة المصادر الأخرى.'],
+    ['unsupported','لا يتوفر مشغّل مدعوم في المصدر.'],
+    ['timeout','انتهت مهلة الاتصال بالمصدر.'],
+    ['mismatch','تعذّر التأكد من رقم الحلقة.'],
+    ['missing_file','ملف الحلقة غير متاح على GitHub.'],
+    ['source','تعذّر فحص أحد المصادر.'],
+    ['video','تعذّر جلب الفيديو أو التحقق منه.'],
+  ]);
+  for (const issue of show.sync_issues || []) {
+    if (issue.episode && !gaps.includes(issue.episode)) continue;
+    const reason = reasons.get(issue.code);
+    if (reason) messages.add((issue.episode ? 'الحلقة ' + issue.episode + ' · ' : '') + reason);
+  }
   return {
+    messages:[...messages],
     show,
     done,
     expected,

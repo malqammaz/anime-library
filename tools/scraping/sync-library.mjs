@@ -15,7 +15,7 @@ import { createCatalogDatabase } from '../../catalog-database.js';
 
 import { saveCollected } from './catalog/save-collected.mjs';
 import { collectCatalog } from './catalog/collect-catalog.mjs';
-import { summary, issueLines } from './report.mjs';
+import { summary, issueLines, syncStatus, publicIssues } from './report.mjs';
 export { fetchPage, collectShow } from './sources/yalanime.mjs';
 export { saveCollected } from './catalog/save-collected.mjs';
 const REPOSITORY = 'malqammaz/anime-library';
@@ -86,10 +86,11 @@ export async function main() {
   const mirrorIssues = [];
   let videos;
   if (storage && merged.library.anime.length) {
+    let staged;
     try {
       const { discoverFallback, downloadFallback } = await import('./sources/anime-slayer.mjs');
       const deadline = started + 170 * 60_000;
-      const staged = structuredClone(merged.library);
+      staged = structuredClone(merged.library);
       staged.anime = staged.anime.filter((a) => ids.has(a.catalogId));
       if (only) settings.only = only;
       const index = await discoverFallback(
@@ -98,6 +99,7 @@ export async function main() {
         undefined,
         console.log,
         mirrorIssues,
+        settings.retryBlocked,
       );
       const fourth = await discoverAnime4up(staged, Math.min(deadline, Date.now()+5*60000), mirrorIssues);
       assets ??= await storage.list();
@@ -115,11 +117,21 @@ export async function main() {
       mirrorIssues.push({ error: error.message });
     }
     if (videos) {
+      const stagedById = new Map(staged.anime.map(row => [row.catalogId, row]));
       await saveCollected([], checkpoints, (current) => {
         videos.apply(current);
         reconcileReleaseLinks(assets, current);
         for (const row of current.anime) {
           if (!ids.has(row.catalogId)) continue;
+          const attempted = stagedById.get(row.catalogId);
+          if (!attempted || ['anime_slayer','yalanime','anime4up'].some(name =>
+              configuredUrl(row, name) !== configuredUrl(attempted, name))) continue;
+          if (attempted.slayer_cooldown) row.slayer_cooldown = attempted.slayer_cooldown;
+          else delete row.slayer_cooldown;
+          const relevant = [...mirrorIssues, ...failures].filter(i => i.catalogId === row.catalogId);
+          const notices = publicIssues(relevant);
+          if (notices.length) row.sync_issues = notices;
+          else delete row.sync_issues;
           const issue = mirrorIssues.find((i) => i.catalogId === row.catalogId);
           if (issue)
             health(
@@ -161,7 +173,7 @@ export async function main() {
   const report = {
     run: process.env.GITHUB_RUN_ID,
     inventory,
-    status: failures.length || mirrorIssues.length ? (collected.length || videos?.linkedCount ? 'partial' : 'failed') : 'success',
+    status: syncStatus([...failures, ...mirrorIssues], collected.length || videos?.linkedCount),
     saved,
     extracted: collected.length,
     videoLinks: videos?.linkedCount,
@@ -177,7 +189,12 @@ export async function main() {
       mirrorIssues:mirrorIssues.slice(0,60), skipped:skipped.slice(0,60)}, finished});
   }
   console.log(JSON.stringify(report, null, 2));
-  if (failures.length || mirrorIssues.length) process.exitCode = 1;
+  if (report.status === 'failed') process.exitCode = 1;
+  if (report.status === 'partial') {
+    console.warn('::warning::Partial sync: successful changes saved. See the episode report.');
+    await summary(['## Partial sync · successful changes saved',
+      ...issueLines([...failures, ...mirrorIssues])]);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

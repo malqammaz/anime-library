@@ -63,6 +63,7 @@ export async function prepareVideos(
   const refreshed = new Set();
   const manualRequests = requests.filter(r => !r.repair && r.episode != null);
   const preferred = new Map();
+  const deniedSlayer = new Set();
   for (const [key, { show, episode, releaseKey }] of episodes) {
     const existing = episode.links.map(l => valid.get(l.url)).find(Boolean) ?? byReleaseKey.get(releaseKey);
     if (existing) available.set(key, existing);
@@ -86,7 +87,7 @@ export async function prepareVideos(
     const age = Date.now() - Date.parse(episode.blockedMirrorAt);
     const skip = url && !replacements.has(key) && !settings.retryBlocked &&
       episode.blockedMirrorSource === fingerprint && age >= 0 && age < blockCooldown;
-    let directory;
+    let directory, writingRelease = false;
     try {
       directory = await mkdtemp(join(tmpdir(), 'anime-video-'));
       let file;
@@ -111,7 +112,7 @@ export async function prepareVideos(
           if (name === 'yalanime' && url && !skip && !attempted.has(url)) {
             attempted.add(url);
             file = await retry(() => download(url, directory, deadline, progress, settings.downloadMinutes), deadline);
-          } else if (name === 'anime_slayer' && alternate) {
+          } else if (name === 'anime_slayer' && alternate && !deniedSlayer.has(show.catalogId)) {
             file = await fallback.download(alternate, numberOf(episode.number), directory,
               deadline, settings.downloadMinutes, fromMega);
           } else if (name === 'anime4up' && fourth) {
@@ -126,7 +127,11 @@ export async function prepareVideos(
             fingerprint, at: new Date().toISOString(),
           });
           failure = Error(name + ': ' + error.message.split('\n')[0].replace(/https?:\/\/\S+/g,'[URL]'));
-          progress(name + ' unavailable');
+          if (name === 'anime_slayer' && /HTTP 403/.test(error.message)) {
+            show.slayer_cooldown = {address:source(show, name), until:Date.now()+6*60*60*1000};
+            deniedSlayer.add(show.catalogId);
+          }
+          progress(name + ' unavailable: ' + failure.message.slice(0, 200));
         }
       }
       if (!used) throw failure || Error(skip ? 'MEGA blocked this source. Retry after ' + new Date(Date.parse(episode.blockedMirrorAt) + blockCooldown).toISOString() : 'No supported video source');
@@ -142,6 +147,7 @@ export async function prepareVideos(
         refreshed.add(key);
         return;
       }
+      writingRelease = true;
       // Keep a working copy until its validated replacement has been committed.
       const name = (available.has(key) || assets.some(a => a.name === releaseKey + extension && a.state === 'uploaded') ? episodeAssetKey(releaseKey + ':' + digest, episode.number) : releaseKey) + extension;
       for (const asset of assets.filter((asset) => asset.name === name && asset.state === 'starter')) {
@@ -167,6 +173,7 @@ export async function prepareVideos(
         catalogId: show.catalogId,
         title: show.title,
         episode: episode.number,
+        ...(writingRelease && {fatal:true}),
         error: error.message,
       });
     } finally {

@@ -17,6 +17,7 @@ export interface Episode {
   timelineThumbnails?: { start: number; end: number; url: string }[];
 }
 export interface Anime {
+  sync_issues?: {code: string; episode: number | null}[];
   seasonIds?: string[];
   catalogId?: string;
   title: string;

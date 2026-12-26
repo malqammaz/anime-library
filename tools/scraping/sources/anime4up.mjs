@@ -134,7 +134,7 @@ export async function discoverAnime4up(library, deadline, issues, read = readPag
           try { cards = await latest(deadline); }
           catch (error) {
             cards = [];
-            issues.push({error:'Anime4up: latest listing unavailable (' + error.name + ')'});
+            issues.push({optional:true,error:'Anime4up: latest listing unavailable (' + error.name + ')'});
           }
         }
         try {

@@ -228,6 +228,10 @@ const remaining = computed(() => {
             <UiIcon name="check" />{{ r.done ? 'الموسم مكتمل في المكتبة' : 'لا توجد حلقات ناقصة' }}
           </p>
           <p v-else class="hint">لا تتوفر بيانات كافية لتأكيد الاكتمال</p>
+          <details v-if="r.messages.length" class="sync-warning" :open="r.gaps.length > 0">
+            <summary data-tv>تنبيهات آخر مزامنة</summary>
+            <p v-for="message in r.messages" :key="message">{{ message }}</p>
+          </details>
         </div>
       </article>
     </div>
@@ -492,6 +496,16 @@ h3 {
 .ok {
   color: var(--green);
 }
+.sync-warning {
+  margin-top: .75rem;
+  padding: .6rem .75rem;
+  border-inline-start: 3px solid #e4ac59;
+  border-radius: .4rem;
+  background: #e4ac5910;
+  font-size: .85rem;
+  color: var(--muted);
+}
+.sync-warning summary {cursor:pointer;color:#efbf77;font-weight:700}
 .missing {
   color: var(--focus);
   font-weight: 700;

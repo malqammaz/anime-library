@@ -40,6 +40,12 @@ function normalizeAnime(anime, index) {
   return {
     ...(anime.catalogId != null && {catalogId: String(anime.catalogId)}),
     title: String(anime.title || anime.name || `أنمي ${index + 1}`),
+    sync_issues: Array.isArray(anime.sync_issues) ? anime.sync_issues.slice(0,100)
+      .filter(item => item && typeof item.code === 'string')
+      .map(item => ({code:item.code, episode:Number(item.episode)||null}))
+      : /^Video check failed: \d+$/.test(anime.last_error || '')
+        ? [{code:'video',episode:Number(anime.last_error.split(':')[1])}]
+        : anime.last_error ? [{code:'source',episode:null}] : [],
     series: String(anime.series || ''),
     next_episode_at: anime.status === 'completed' || anime.status === 'paused' ? null : anime.next_episode_at || null,
     source_urls: Object.fromEntries(Object.entries(anime.source_urls ?? {}).map(

@@ -56,3 +56,24 @@ for (const mismatch of [false, true]) {
     },
   );
 }
+
+test("diagnose an external-only episode after inactive buttons disappear",
+  { skip: !process.env.GITHUB_ACTIONS && !existsSync(chrome) }, async () => {
+    const browser = await chromium.launch({ executablePath: chrome });
+    try {
+      const page = await browser.newPage();
+      const url = "https://animeslayer.to/e/Fixture#last";
+      await page.route("**/*", route => route.request().url().includes("/e/Fixture")
+        ? route.fulfill({contentType:"text/html",body:`
+          <meta charset="utf-8"><div>أنت تشاهد</div><span>الحلقة 12 والأخيرة</span>
+          <iframe id="video-player" src="https://example.invalid/external"></iframe>
+          <button id="inactive" data-server="a" onclick="location.hash='other'">M-FHD</button>
+          <button data-server="b">SA</button>
+          <script>setTimeout(()=>document.querySelector('#inactive').hidden=true,200)</script>`})
+        : route.abort());
+      await page.goto(url, {waitUntil:"domcontentloaded"});
+      await assert.rejects(readActiveEpisode(page,url,12,Date.now()+7000,()=>assert.fail()),
+        /^Error: SA: player frame — unsupported external frame$/);
+      assert.equal(page.url(), url);
+    } finally {await browser.close()}
+  });

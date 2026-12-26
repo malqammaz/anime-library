@@ -1,4 +1,5 @@
 <script setup>
+import EpisodeAlerts from '../components/EpisodeAlerts.vue';
 import { computed, ref, onUnmounted } from 'vue';
 import { animeHref } from '../routing.js';
 const props = defineProps({ rows: Array });
@@ -27,29 +28,12 @@ function remaining(time) {
   const minutes = Math.ceil((time - now.value) / 60000);
   return Math.floor(minutes / 60) + ' س ' + (minutes % 60) + ' د';
 }
-const enabled = ref(localStorage.getItem('episode-alerts') === 'yes');
-const message = ref('');
-async function toggle() {
-  if (
-    !enabled.value &&
-    (!('Notification' in window) || (await Notification.requestPermission()) !== 'granted')
-  ) {
-    message.value = 'الإشعارات غير متاحة أو لم يُمنح الإذن';
-    return;
-  }
-  enabled.value = !enabled.value;
-  localStorage.setItem('episode-alerts', enabled.value ? 'yes' : 'no');
-  message.value = enabled.value ? 'ستصلك التنبيهات أثناء فتح المكتبة' : '';
-}
 </script>
 <template>
   <details class="overview">
     <summary data-tv>جدول الأسبوع · {{ week.length }} مواعيد · {{ hours }} ساعة مشاهدة تقديرية</summary>
     <p>التقدير من مواضع التشغيل والمدد المسجلة، ولا يحتسب إعادة المشاهدة.</p>
-    <button class="ui-button" data-tv :aria-pressed="enabled" @click="toggle">
-      {{ enabled ? 'إيقاف' : 'تفعيل' }} إشعارات الحلقات
-    </button>
-    <p role="status">{{ message }}</p>
+    <EpisodeAlerts />
     <p v-if="!week.length">لا توجد مواعيد مسجلة للأيام السبعة المقبلة.</p>
     <RouterLink v-for="r in week" :key="r.index" :to="animeHref(r.show, r.index)" data-tv>
       <b dir="auto">{{ r.name }}</b>

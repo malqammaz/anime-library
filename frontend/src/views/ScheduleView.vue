@@ -1,4 +1,5 @@
 <script setup>
+import EpisodeAlerts from '../components/EpisodeAlerts.vue';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { animeHref } from '../routing.js';
 import { charts, seasonRow } from '../utils/schedule.js';
@@ -84,7 +85,7 @@ const groups = computed(() => ({
   all: rows.value,
   soon: rows.value.filter((r) => r.upcoming),
   missing: rows.value.filter((r) => r.gaps.length),
-  done: rows.value.filter((r) => r.done),
+  done: rows.value.filter((r) => r.done && r.total > 0 && !r.gaps.length && r.available === r.total),
 }));
 const labels = { all: 'الكل', soon: 'قريبًا', missing: 'حلقات ناقصة', done: 'انتهى عرضه' };
 const visible = computed(() =>
@@ -92,7 +93,7 @@ const visible = computed(() =>
     r.show.title.toLowerCase().includes(search.value.trim().toLowerCase()),
   ),
 );
-const first = computed(() => groups.value.soon[0]);
+const first = computed(() => visible.value.find(r => r.upcoming));
 const remaining = computed(() => {
   const mins = Math.ceil((first.value?.upcoming - now.value) / 60000);
   return [Math.floor(mins / 1440), Math.floor(mins / 60) % 24, mins % 60].map((n) =>
@@ -114,6 +115,7 @@ const remaining = computed(() => {
         <span aria-hidden="true">↻</span> {{ loading ? 'جارٍ التحديث' : 'تحديث' }}
       </button>
     </header>
+    <EpisodeAlerts />
     <p v-if="error" role="status" class="notice">
       تعذّر تحديث جدول العرض.
       {{ updated ? 'تظهر آخر بيانات محفوظة.' : 'نعرض بيانات المكتبة والمواسم المعروفة فقط.' }}
@@ -166,7 +168,8 @@ const remaining = computed(() => {
           dir="auto"
       /></label>
     </div>
-    <p class="hint">
+    <p v-if="filter === 'done'" class="hint">المواسم التي انتهى عرضها وتتوفر كل حلقاتها في المكتبة.</p>
+    <p v-else class="hint">
       المتوقع حسب موعد العرض، وقد تتأخر الترجمة. نحسب المتاح من روابط المكتبة بترقيم كل موسم على
       حدة.
     </p>

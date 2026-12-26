@@ -1,4 +1,5 @@
 <script setup>
+import EpisodeAlerts from '../components/EpisodeAlerts.vue';
 import { computed } from 'vue';
 import { speeds } from '../utils/preferences.js';
 const props = defineProps({ preferences: Object, anime: Array });
@@ -10,6 +11,7 @@ const saved = computed(() => props.preferences.dismissed.length);
   <section class="settings">
     <h1 tabindex="-1">الإعدادات</h1>
     <p>تتم مزامنة التفضيلات والمفضلة تلقائياً عبر جميع الأجهزة دون تسجيل دخول.</p>
+    <EpisodeAlerts />
     <div class="settings-group">
       <h2>التشغيل</h2>
       <label class="setting-row"

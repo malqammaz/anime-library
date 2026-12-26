@@ -23,3 +23,27 @@ test('untrusted provider cannot receive a push',async()=>{
  assert.equal(result.failed,1);
  assert.equal(contacted,false);
 });
+
+test('PWA shows a notification and only opens a same-scope episode URL', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {runInNewContext}=await import('node:vm');
+  const handlers={},shown=[],opened=[];
+  const scope='https://example.org/anime-library/';
+  const self={
+    registration:{scope,showNotification:(title,options)=>shown.push({title,...options})},
+    clients:{matchAll:async()=>[],openWindow:url=>opened.push(url)},
+    addEventListener:(type,handler)=>{handlers[type]=handler},
+  };
+  runInNewContext(await readFile('frontend/public/sw.js','utf8'),{self,URL});
+  let pending;
+  const waitUntil=task=>{pending=task};
+  handlers.push({waitUntil,data:{json:()=>notification(events)}});
+  await pending;
+  assert.equal(shown.length,1);
+  assert.match(shown[0].body,/13/);
+  for(const data of [shown[0].data,{path:'https://external.invalid/'}]){
+    handlers.notificationclick({notification:{data,close(){}},waitUntil});
+    await pending;
+  }
+  assert.deepEqual(opened,[scope+'app/anime-id/5/episode/13',scope+'app/']);
+});

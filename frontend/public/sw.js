@@ -15,3 +15,27 @@ self.addEventListener('fetch',event=>{
    event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(request);if(cached)return cached;const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response;})());
  }
 });
+
+// The push payload never selects an arbitrary navigation destination.
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { /* generic notification */ }
+  const single = !data.multiple && /^[1-9]\d*$/.test(data.anime) && /^\d+(\.\d+)?$/.test(data.episode);
+  const path = single ? 'app/anime-id/' + data.anime + '/episode/' + data.episode : 'app/';
+  event.waitUntil(self.registration.showNotification(data.title || 'حلقات جديدة', {
+    body: data.body || 'افتح المكتبة للاطلاع على الجديد',
+    dir:'rtl',lang:'ar',icon:new URL('icon-192.png',scope).href,
+    tag:'episode-' + (data.id || 'latest'),data:{path}
+  }));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const path = event.notification.data?.path;
+  const target = new URL(/^app\/anime-id\/\d+\/episode\/\d+(\.\d+)?$/.test(path) ? path : 'app/',scope);
+  event.waitUntil((async()=>{
+    const tabs = await self.clients.matchAll({type:'window'});
+    const open = tabs.find(tab=>tab.url === target.href);
+    if(open) return open.focus();
+    return self.clients.openWindow(target.href);
+  })());
+});

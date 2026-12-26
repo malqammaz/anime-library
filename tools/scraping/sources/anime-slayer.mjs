@@ -138,17 +138,18 @@ export async function selectVideoServer(page, deadline, consume, restore) {
       let previous = null;
       if (index >= 0) {
         // The player can replace or collapse the server list after a click.
-        const exact = new RegExp('^\\s*' + label.replace(/[.*+?^$()|[\]\\]/g, '\\$&') + '\\s*');
-        const button = buttons.filter({hasText: exact}).first();
-        let reset = false;
-        if (restore && failures.length && (!await button.count() || !await player.count())) {
+        const locate = async () => (await buttons.allTextContents()).findIndex(text => text.trim() === label);
+        let current = await locate();
+        if (restore && failures.length && (current < 0 || !await player.count())) {
           stage = 'restore controls';
           await restore();
-          reset = true;
+          current = await locate();
           stage = 'select server';
-        }
-        if (!reset && failures.length && await player.count())
+        } else if (failures.length) {
           previous = await player.getAttribute('src', {timeout:timeout(deadline, 2000)});
+        }
+        if (current < 0) throw Error('Server no longer listed');
+        const button = buttons.nth(current);
         await button.evaluate(el => el.click(), undefined, {timeout: timeout(deadline, 3000)});
       }
       stage = 'player frame';

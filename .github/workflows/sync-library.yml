@@ -52,6 +52,13 @@ jobs:
           COLLECTION_MINUTES: ${{ vars.COLLECTION_MINUTES }}
           MIRROR_DOWNLOAD_MINUTES: ${{ vars.MIRROR_DOWNLOAD_MINUTES }}
           RETRY_BLOCKED: ${{ inputs.retry_blocked }}
+      - name: Notify subscribed devices about newly saved episodes
+        if: '!cancelled()'
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          SUPABASE_CATALOG_SECRET: ${{ secrets.SUPABASE_CATALOG_SECRET }}
+        run: node tools/episode-push.mjs send
       - name: Preserve sync diagnostics
         if: always() && hashFiles('sync-report.json') != ''
         uses: actions/upload-artifact@v4
